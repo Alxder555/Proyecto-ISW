@@ -1,11 +1,8 @@
-import prisma from '../config/prisma.js';
+import { crearGastoService, obtenerGastosService } from '../services/gasto.service.js';
 
 export const crearGasto = async (req, res, next) => {
     try {
-        const gasto = await prisma.gasto.create({
-            data: req.body,
-        });
-
+        const gasto = await crearGastoService(req.body);
         res.status(201).json(gasto);
     } catch (error) {
         next(error);
@@ -14,15 +11,7 @@ export const crearGasto = async (req, res, next) => {
 
 export const obtenerGastos = async (req, res, next) => {
     try {
-        const gastos = await prisma.gasto.findMany({
-            include: {
-                evento: true,
-            },
-            orderBy: {
-                fecha: 'desc',
-            },
-        });
-
+        const gastos = await obtenerGastosService();
         res.status(200).json(gastos);
     } catch (error) {
         next(error);
