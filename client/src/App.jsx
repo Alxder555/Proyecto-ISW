@@ -32,7 +32,7 @@ function App() {
                 <Route path="equipos" element={<EquiposPage />} />
                 <Route path="kits" element={<KitsPage />} />
                 <Route path="asignaciones" element={<AsignacionesPage />} />
-                <Route path="eventos" element={<PaginaPendiente titulo="Eventos" />} />
+                <Route path="eventos" element={<EventosPage />} />
                 <Route path="/gastos" element={<GastosPage />} />
                 <Route path="/ganancias" element={<GananciasPage />} />
                 <Route path="/reportes" element={<ReportesPage />} />

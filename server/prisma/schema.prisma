@@ -128,10 +128,9 @@ model HistorialEquipoKit {
 }
 
 enum TipoGasto {
-  REMUNERACION
   MOVILIZACION
   PEAJE
-  OTRO
+  PERDIDA_EQUIPO
 }
 
 model Gasto {
@@ -143,6 +142,7 @@ model Gasto {
   fecha        DateTime  @default(now())
   puntoSalida  String?
   puntoLlegada String?
+  modeloEquipo String?
   comprobante  String?
   observacion  String?
 }
