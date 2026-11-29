@@ -1,16 +1,37 @@
 import { Router } from 'express';
-import { crearGasto, obtenerGastos } from '../controllers/gasto.controller.js';
-import { validate } from '../middlewares/validate.middleware.js';
-import { gastoSchema } from '../schemas/gasto.schema.js';
+import * as gastoController from '../controllers/gasto.controller.js';
+import { crearGastoSchema, actualizarGastoSchema } from '../schemas/gasto.schema.js';
 import { autenticar, requierePrivilegio } from '../middlewares/auth.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
 
 const router = Router();
 
-// 1. Todas las rutas de este archivo exigen que el usuario haya iniciado sesión
 router.use(autenticar);
 
-// 2. Solo los usuarios con rol de CONTADOR (o SUPERVISOR) pueden registrar o ver gastos
-router.post('/', requierePrivilegio('CONTADOR'), validate(gastoSchema), crearGasto);
-router.get('/', requierePrivilegio('CONTADOR'), obtenerGastos);
+router.get(
+  '/',
+  requierePrivilegio('CONTADOR', 'SUPERVISOR', 'INVENTARIO'),
+  gastoController.obtenerGastos
+);
+
+router.post(
+  '/',
+  requierePrivilegio('CONTADOR', 'SUPERVISOR'),
+  validate(crearGastoSchema),
+  gastoController.crearGasto
+);
+
+router.put(
+  '/:id',
+  requierePrivilegio('CONTADOR', 'SUPERVISOR'),
+  validate(actualizarGastoSchema),
+  gastoController.actualizarGasto
+);
+
+router.delete(
+  '/:id',
+  requierePrivilegio('CONTADOR', 'SUPERVISOR'),
+  gastoController.eliminarGasto
+);
 
 export default router;

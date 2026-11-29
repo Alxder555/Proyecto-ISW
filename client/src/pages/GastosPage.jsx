@@ -1,226 +1,499 @@
-import React, { useState, useEffect } from 'react';
-import { 
-    TextInput, 
-    Select, 
-    NumberInput, 
-    Button, 
-    Table, 
-    Paper, 
-    Title, 
-    Text, 
-    Group, 
-    Stack, 
-    Alert, 
-    LoadingOverlay,
-    Box
+import { useMemo, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Group,
+  LoadingOverlay,
+  Modal,
+  Paper,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
 } from '@mantine/core';
-import { obtenerGastos, crearGasto } from '../services/gastoService';
+import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
+import {
+  OPCIONES_TIPO_GASTO,
+  formatearMontoCLP,
+  obtenerPrecioEquipo,
+} from '../config/finanzas';
+import { useGastos } from '../hooks/useFinanzas';
+import GastosTable from '../components/GastosTable';
 
-export default function GastosPage() {
-    const [gastos, setGastos] = useState([]);
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState(null);
+const FORM_GASTO_INICIAL = {
+  eventoId: '',
+  tipo: 'MOVILIZACION',
+  monto: '',
+  puntoSalida: '',
+  puntoLlegada: '',
+  modeloEquipo: '',
+  comprobante: '',
+  observacion: '',
+};
 
-    const [formData, setFormData] = useState({
-        eventoId: '',
-        tipo: 'MOVILIZACION',
-        monto: '',
-        puntoSalida: '',
-        puntoLlegada: '',
-        comprobante: '',
-        observacion: ''
+const construirPayload = (origen) => {
+  const esPerdida = origen.tipo === 'PERDIDA_EQUIPO';
+  const esMovilizacion = origen.tipo === 'MOVILIZACION';
+
+  return {
+    eventoId: Number(origen.eventoId),
+    tipo: origen.tipo,
+    monto: Number(origen.monto),
+    puntoSalida: esMovilizacion ? origen.puntoSalida.trim() || null : null,
+    puntoLlegada: esMovilizacion ? origen.puntoLlegada.trim() || null : null,
+    modeloEquipo: esPerdida ? origen.modeloEquipo.trim() || null : null,
+    comprobante: origen.comprobante.trim() || null,
+    observacion: origen.observacion.trim() || null,
+  };
+};
+
+function GastosPage() {
+  const {
+    gastos,
+    equipos,
+    cargando,
+    error: errorCarga,
+    recargar,
+    agregarGasto,
+    editarGasto,
+    borrarGasto,
+  } = useGastos();
+
+  const [enviando, setEnviando] = useState(false);
+  const [errorAccion, setErrorAccion] = useState('');
+  const [exito, setExito] = useState(null);
+  const [avisoEquipo, setAvisoEquipo] = useState('');
+  const [formData, setFormData] = useState(FORM_GASTO_INICIAL);
+
+  const [busqueda, setBusqueda] = useState('');
+  const [tipoFiltro, setTipoFiltro] = useState(null);
+  const [filtroFecha, setFiltroFecha] = useState('');
+
+  const [gastoDetalle, setGastoDetalle] = useState(null);
+  const [editandoId, setEditandoId] = useState(null);
+  const [editForm, setEditForm] = useState(FORM_GASTO_INICIAL);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+
+  const errorVisible = errorAccion || errorCarga;
+
+  const handleChange = (field, value) => {
+    setFormData((prev) => {
+      const siguiente = { ...prev, [field]: value };
+
+      if (field === 'tipo' && value === 'PERDIDA_EQUIPO') {
+        const precioAuto = obtenerPrecioEquipo(equipos, prev.modeloEquipo);
+        if (precioAuto !== null) {
+          siguiente.monto = String(precioAuto);
+          setAvisoEquipo(`Precio obtenido automáticamente: ${formatearMontoCLP(precioAuto)}`);
+        } else {
+          setAvisoEquipo('Ingresa el modelo del equipo para obtener su precio automáticamente.');
+        }
+      } else if (field === 'tipo' && value !== 'PERDIDA_EQUIPO') {
+        setAvisoEquipo('');
+      }
+
+      if (field === 'modeloEquipo' && prev.tipo === 'PERDIDA_EQUIPO') {
+        const precioAuto = obtenerPrecioEquipo(equipos, value);
+        if (precioAuto !== null) {
+          siguiente.monto = String(precioAuto);
+          setAvisoEquipo(`Precio obtenido automáticamente: ${formatearMontoCLP(precioAuto)}`);
+        } else {
+          setAvisoEquipo('Modelo no encontrado en el catálogo; revisa o ingresa el monto si aplica.');
+        }
+      }
+
+      return siguiente;
     });
+  };
 
-    useEffect(() => {
-        cargarDatos();
-    }, []);
-
-    const cargarDatos = async () => {
-        try {
-            setCargando(true);
-            const data = await obtenerGastos();
-            setGastos(data);
-        } catch (err) {
-            setError('Error al cargar los gastos financieros');
-            console.error(err);
-        } finally {
-            setCargando(false);
-        }
-    };
-
-    const handleChange = (field, value) => {
-        setFormData({ ...formData, [field]: value });
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        try {
-            const payload = {
-                ...formData,
-                eventoId: Number(formData.eventoId),
-                monto: parseFloat(formData.monto)
-            };
-
-            await crearGasto(payload);
-            
-            setFormData({
-                eventoId: '',
-                tipo: 'MOVILIZACION',
-                monto: '',
-                puntoSalida: '',
-                puntoLlegada: '',
-                comprobante: '',
-                observacion: ''
-            });
-            cargarDatos();
-        } catch (err) {
-            alert('Error al registrar el gasto. Revisa los datos.');
-            console.error(err);
-        }
-    };
-
-    if (cargando) {
-        return (
-            <Box style={{ position: 'relative', minHeight: '200px' }}>
-                <LoadingOverlay visible={true} loaderProps={{ color: 'indigo', type: 'bars' }} />
-            </Box>
-        );
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setEnviando(true);
+    setErrorAccion('');
+    setExito(null);
+    try {
+      const creado = await agregarGasto(construirPayload(formData));
+      setFormData(FORM_GASTO_INICIAL);
+      setAvisoEquipo('');
+      setExito(
+        creado?.id ? `Gasto #${creado.id} registrado correctamente` : 'Gasto registrado correctamente'
+      );
+    } catch (err) {
+      setErrorAccion(err.message || 'Error al registrar el gasto. Revisa los datos.');
+    } finally {
+      setEnviando(false);
     }
+  };
 
-    return (
-        <Stack spacing="xl">
-            {/* Encabezado */}
-            <Box style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
-                <Title order={2} style={{ fontWeight: 700, color: '#1e293b' }}>Gestión Financiera y Reembolsos</Title>
-                <Text size="sm" c="dimmed">Registra y administra los gastos operativos y viáticos del personal.</Text>
-            </Box>
+  const abrirEdicion = (gasto) => {
+    setEditandoId(gasto.id);
+    const tipoValido = OPCIONES_TIPO_GASTO.some((op) => op.value === gasto.tipo)
+      ? gasto.tipo
+      : 'MOVILIZACION';
 
-            {error && (
-                <Alert color="red" variant="light" radius="md">
-                    {error}
-                </Alert>
+    setEditForm({
+      eventoId: String(gasto.eventoId ?? ''),
+      tipo: tipoValido,
+      monto: String(gasto.monto ?? ''),
+      puntoSalida: gasto.puntoSalida || '',
+      puntoLlegada: gasto.puntoLlegada || '',
+      modeloEquipo: gasto.modeloEquipo || '',
+      comprobante: gasto.comprobante || '',
+      observacion: gasto.observacion || '',
+    });
+  };
+
+  const handleGuardarEdicion = async (e) => {
+    e.preventDefault();
+    if (!editandoId) return;
+    setGuardandoEdicion(true);
+    setErrorAccion('');
+    setExito(null);
+    try {
+      await editarGasto(editandoId, construirPayload(editForm));
+      setExito(`Gasto #${editandoId} actualizado correctamente`);
+      setEditandoId(null);
+    } catch (err) {
+      setErrorAccion(err.message || 'No se pudo actualizar el gasto');
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  };
+
+  const handleEliminar = async (id) => {
+    const confirmar = window.confirm(
+      `¿Eliminar el gasto #${id}? Esta acción no se puede deshacer.`
+    );
+    if (!confirmar) return;
+    setErrorAccion('');
+    setExito(null);
+    try {
+      await borrarGasto(id);
+      setExito(`Gasto #${id} eliminado correctamente`);
+    } catch (err) {
+      setErrorAccion(err.message || 'No se pudo eliminar el gasto');
+    }
+  };
+
+  const gastosFiltrados = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+
+    return gastos.filter((g) => {
+      const coincideTipo = !tipoFiltro || g.tipo === tipoFiltro;
+      const coincideTexto =
+        !texto ||
+        [
+          String(g.eventoId ?? ''),
+          g.modeloEquipo,
+          g.puntoSalida,
+          g.puntoLlegada,
+          g.observacion,
+          g.comprobante,
+        ].some((campo) => campo?.toLowerCase().includes(texto));
+
+      let coincideFecha = true;
+      if (filtroFecha) {
+        const fechaGasto = g.fecha ? new Date(g.fecha) : null;
+        if (!fechaGasto || Number.isNaN(fechaGasto.getTime())) {
+          coincideFecha = false;
+        } else {
+          const yyyy = fechaGasto.getFullYear();
+          const mm = String(fechaGasto.getMonth() + 1).padStart(2, '0');
+          const dd = String(fechaGasto.getDate()).padStart(2, '0');
+          coincideFecha = `${yyyy}-${mm}-${dd}` === filtroFecha;
+        }
+      }
+
+      return coincideTipo && coincideTexto && coincideFecha;
+    });
+  }, [gastos, busqueda, tipoFiltro, filtroFecha]);
+
+  const hayFiltros =
+    busqueda.trim() !== '' || tipoFiltro !== null || filtroFecha !== '';
+
+  return (
+    <Stack style={{ position: 'relative' }}>
+      <LoadingOverlay visible={cargando} />
+
+      <Group justify="space-between" align="flex-end">
+        <div>
+          <Title order={2}>Gastos</Title>
+          {!cargando && !errorVisible && (
+            <Text size="sm" c="dimmed">
+              {gastosFiltrados.length} de {gastos.length} gastos
+            </Text>
+          )}
+        </div>
+        <Button
+          variant="default"
+          leftSection={<IconRefresh size={16} />}
+          onClick={recargar}
+          loading={cargando}
+        >
+          Actualizar
+        </Button>
+      </Group>
+
+      {exito && (
+        <Alert color="green" variant="light" withCloseButton onClose={() => setExito(null)}>
+          {exito}
+        </Alert>
+      )}
+
+      <Paper withBorder p="md" radius="md">
+        <Title order={4} mb="md">
+          Registrar nuevo gasto o reembolso
+        </Title>
+
+        <form onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <TextInput
+                label="ID de evento"
+                placeholder="Ej. 102"
+                type="number"
+                value={formData.eventoId}
+                onChange={(e) => handleChange('eventoId', e.target.value)}
+                required
+              />
+              <Select
+                label="Tipo de gasto"
+                value={formData.tipo}
+                onChange={(value) => handleChange('tipo', value)}
+                data={OPCIONES_TIPO_GASTO}
+              />
+            </SimpleGrid>
+
+            {formData.tipo === 'PERDIDA_EQUIPO' && (
+              <Stack gap="xs">
+                <TextInput
+                  label="Modelo del equipo"
+                  placeholder="Ej. Sony FX3, Rode Wireless Pro..."
+                  value={formData.modeloEquipo}
+                  onChange={(e) => handleChange('modeloEquipo', e.target.value)}
+                  required
+                />
+                {avisoEquipo && (
+                  <Text size="xs" c="dimmed">
+                    {avisoEquipo}
+                  </Text>
+                )}
+              </Stack>
             )}
 
-            {/* Formulario de Registro Estilizado con Paper */}
-            <Paper shadow="xs" radius="md" p="xl" withBorder style={{ backgroundColor: '#f8fafc' }}>
-                <Title order={4} mb="lg" style={{ color: '#334155' }}>
-                    Registrar Nuevo Gasto / Reembolso
-                </Title>
-                
-                <form onSubmit={handleSubmit}>
-                    <Stack spacing="md">
-                        <Group grow preventGrowOverflow={false} breakpoints={{ maxWidth: 'sm', cols: 1 }}>
-                            <TextInput 
-                                label="ID de Evento" 
-                                placeholder="Ej. 102"
-                                type="number"
-                                value={formData.eventoId} 
-                                onChange={(e) => handleChange('eventoId', e.target.value)} 
-                                required 
-                            />
-                            <Select
-                                label="Tipo de Gasto"
-                                value={formData.tipo}
-                                onChange={(value) => handleChange('tipo', value)}
-                                data={[
-                                    { value: 'REMUNERACION', label: 'Remuneración Operador' },
-                                    { value: 'MOVILIZACION', label: 'Movilización (Uber)' },
-                                    { value: 'PEAJE', label: 'Peaje' },
-                                    { value: 'OTRO', label: 'Otro' },
-                                ]}
-                            />
-                        </Group>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              <TextInput
+                label={
+                  formData.tipo === 'PERDIDA_EQUIPO' ? 'Monto automático ($)' : 'Monto ($)'
+                }
+                placeholder="0"
+                type="number"
+                step="0.01"
+                value={formData.monto}
+                onChange={(e) => handleChange('monto', e.target.value)}
+                readOnly={
+                  formData.tipo === 'PERDIDA_EQUIPO' &&
+                  obtenerPrecioEquipo(equipos, formData.modeloEquipo) !== null
+                }
+                required
+              />
+              <TextInput
+                label="Comprobante"
+                placeholder="URL o código de boleta / voucher"
+                value={formData.comprobante}
+                onChange={(e) => handleChange('comprobante', e.target.value)}
+              />
+            </SimpleGrid>
 
-                        <Group grow preventGrowOverflow={false} breakpoints={{ maxWidth: 'sm', cols: 1 }}>
-                            <TextInput 
-                                label="Monto ($)" 
-                                placeholder="0.00"
-                                type="number"
-                                step="0.01"
-                                value={formData.monto} 
-                                onChange={(e) => handleChange('monto', e.target.value)} 
-                                required 
-                            />
-                            <TextInput 
-                                label="Comprobante (URL o Código)" 
-                                placeholder="Ej. Enlace a boleta o voucher"
-                                value={formData.comprobante} 
-                                onChange={(e) => handleChange('comprobante', e.target.value)} 
-                            />
-                        </Group>
-                        
-                        {formData.tipo === 'MOVILIZACION' && (
-                            <Group grow preventGrowOverflow={false} breakpoints={{ maxWidth: 'sm', cols: 1 }}>
-                                <TextInput 
-                                    label="Punto de Salida" 
-                                    placeholder="Dirección de origen"
-                                    value={formData.puntoSalida} 
-                                    onChange={(e) => handleChange('puntoSalida', e.target.value)} 
-                                />
-                                <TextInput 
-                                    label="Punto de Llegada" 
-                                    placeholder="Dirección de destino"
-                                    value={formData.puntoLlegada} 
-                                    onChange={(e) => handleChange('puntoLlegada', e.target.value)} 
-                                />
-                            </Group>
-                        )}
-                        
-                        <TextInput 
-                            label="Observación" 
-                            placeholder="Notas adicionales opcionales..."
-                            value={formData.observacion} 
-                            onChange={(e) => handleChange('observacion', e.target.value)} 
-                        />
-                        
-                        <Box pt="sm">
-                            <Button type="submit" color="indigo" radius="md">
-                                Guardar Registro Financiero
-                            </Button>
-                        </Box>
-                    </Stack>
-                </form>
-            </Paper>
+            {formData.tipo === 'MOVILIZACION' && (
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <TextInput
+                  label="Punto de salida"
+                  placeholder="Dirección de origen"
+                  value={formData.puntoSalida}
+                  onChange={(e) => handleChange('puntoSalida', e.target.value)}
+                />
+                <TextInput
+                  label="Punto de llegada"
+                  placeholder="Dirección de destino"
+                  value={formData.puntoLlegada}
+                  onChange={(e) => handleChange('puntoLlegada', e.target.value)}
+                />
+              </SimpleGrid>
+            )}
 
-            {/* Listado de Gastos */}
+            <Textarea
+              label="Observación"
+              placeholder={
+                formData.tipo === 'PERDIDA_EQUIPO'
+                  ? 'Describe cómo ocurrió la pérdida o daño del equipo...'
+                  : 'Notas adicionales opcionales...'
+              }
+              value={formData.observacion}
+              onChange={(e) => handleChange('observacion', e.target.value)}
+              required={formData.tipo === 'PERDIDA_EQUIPO'}
+            />
+
             <Box>
-                <Title order={4} mb="md" style={{ color: '#334155' }}>Historial de Gastos y Reembolsos</Title>
-                
-                {gastos.length === 0 ? (
-                    <Paper p="xl" radius="md" withBorder style={{ textAlign: 'center', backgroundColor: '#f8fafc' }}>
-                        <Text size="sm" c="dimmed">No hay registros financieros todavía.</Text>
-                    </Paper>
-                ) : (
-                    <Paper shadow="xs" radius="md" withBorder style={{ overflow: 'hidden' }}>
-                        <Table verticalSpacing="sm" horizontalSpacing="md">
-                            <thead>
-                                <tr style={{ backgroundColor: '#f1f5f9' }}>
-                                    <th>Fecha</th>
-                                    <th>Tipo</th>
-                                    <th>Monto</th>
-                                    <th>Evento ID</th>
-                                    <th>Detalles</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {gastos.map((g) => (
-                                    <tr key={g.id}>
-                                        <td><Text size="sm" c="dimmed">{new Date(g.fecha).toLocaleDateString()}</Text></td>
-                                        <td><Text size="sm" fw={600} c="indigo">{g.tipo}</Text></td>
-                                        <td><Text size="sm" fw={500}>${g.monto}</Text></td>
-                                        <td><Text size="sm" c="dimmed">#{g.eventoId}</Text></td>
-                                        <td>
-                                            <Text size="sm" c="dimmed">
-                                                {g.puntoSalida ? `${g.puntoSalida} ➔ ${g.puntoLlegada}` : (g.observacion || 'Sin detalles')}
-                                            </Text>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </Table>
-                    </Paper>
-                )}
+              <Button type="submit" leftSection={<IconPlus size={16} />} loading={enviando}>
+                Guardar gasto
+              </Button>
             </Box>
-        </Stack>
-    );
+          </Stack>
+        </form>
+      </Paper>
+
+      <Group>
+        <TextInput
+          placeholder="Buscar por ID de evento, equipo, ruta o nota"
+          leftSection={<IconSearch size={16} />}
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.currentTarget.value)}
+          w={{ base: '100%', sm: 340 }}
+        />
+        <Select
+          placeholder="Todos los tipos"
+          data={OPCIONES_TIPO_GASTO}
+          value={tipoFiltro}
+          onChange={setTipoFiltro}
+          clearable
+          w={{ base: '100%', sm: 200 }}
+        />
+        <TextInput
+          type="date"
+          value={filtroFecha}
+          onChange={(e) => setFiltroFecha(e.target.value)}
+          w={{ base: '100%', sm: 175 }}
+        />
+        {hayFiltros && (
+          <Button
+            variant="default"
+            onClick={() => {
+              setBusqueda('');
+              setTipoFiltro(null);
+              setFiltroFecha('');
+            }}
+          >
+            Limpiar filtros
+          </Button>
+        )}
+      </Group>
+
+      {errorVisible ? (
+        <Alert color="red" title="No se pudieron cargar o procesar los gastos">
+          <Group justify="space-between">
+            <Text size="sm">{errorVisible}</Text>
+            <Button
+              size="xs"
+              variant="light"
+              color="red"
+              onClick={() => {
+                setErrorAccion('');
+                recargar();
+              }}
+            >
+              Reintentar
+            </Button>
+          </Group>
+        </Alert>
+      ) : (
+        <GastosTable
+          gastos={gastosFiltrados}
+          gastoDetalle={gastoDetalle}
+          onVerDetalle={setGastoDetalle}
+          onCerrarDetalle={() => setGastoDetalle(null)}
+          onEditar={abrirEdicion}
+          onEliminar={handleEliminar}
+          mensajeVacio={
+            hayFiltros
+              ? 'Ningún gasto coincide con la búsqueda'
+              : 'Aún no hay gastos registrados'
+          }
+        />
+      )}
+
+      <Modal
+        opened={Boolean(editandoId)}
+        onClose={() => setEditandoId(null)}
+        title={`Modificar Gasto #${editandoId ?? ''}`}
+        centered
+      >
+        <form onSubmit={handleGuardarEdicion}>
+          <Stack gap="sm">
+            <TextInput
+              label="ID de evento"
+              type="number"
+              value={editForm.eventoId}
+              onChange={(e) =>
+                setEditForm((prev) => ({ ...prev, eventoId: e.target.value }))
+              }
+              required
+            />
+            <Select
+              label="Tipo de gasto"
+              value={editForm.tipo}
+              onChange={(value) =>
+                setEditForm((prev) => ({ ...prev, tipo: value }))
+              }
+              data={OPCIONES_TIPO_GASTO}
+            />
+            {editForm.tipo === 'PERDIDA_EQUIPO' && (
+              <TextInput
+                label="Modelo del equipo"
+                value={editForm.modeloEquipo}
+                onChange={(e) => {
+                  const nuevoModelo = e.target.value;
+                  const precioAuto = obtenerPrecioEquipo(equipos, nuevoModelo);
+                  setEditForm((prev) => ({
+                    ...prev,
+                    modeloEquipo: nuevoModelo,
+                    monto: precioAuto !== null ? String(precioAuto) : prev.monto,
+                  }));
+                }}
+                required
+              />
+            )}
+            <TextInput
+              label="Monto ($)"
+              type="number"
+              step="0.01"
+              value={editForm.monto}
+              onChange={(e) =>
+                setEditForm((prev) => ({ ...prev, monto: e.target.value }))
+              }
+              required
+            />
+            <TextInput
+              label="Comprobante"
+              value={editForm.comprobante}
+              onChange={(e) =>
+                setEditForm((prev) => ({ ...prev, comprobante: e.target.value }))
+              }
+            />
+            <Textarea
+              label="Observación"
+              value={editForm.observacion}
+              onChange={(e) =>
+                setEditForm((prev) => ({ ...prev, observacion: e.target.value }))
+              }
+            />
+            <Group justify="flex-end" mt="sm">
+              <Button variant="default" onClick={() => setEditandoId(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={guardandoEdicion}>
+                Guardar cambios
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
+    </Stack>
+  );
 }
+
+export default GastosPage;
