@@ -1,4 +1,4 @@
-import prisma from '../config/prisma.js'
+import prisma from '../config/prisma.js';
 
 export async function crearEvento({ operadoresIds, kitsIds, ...data }) {
   return prisma.evento.create({
@@ -20,7 +20,19 @@ export async function crearEvento({ operadoresIds, kitsIds, ...data }) {
 
 export async function obtenerEventos() {
   return prisma.evento.findMany({
-    orderBy: { fechaInicio: 'desc' },
-    select: { id: true, nombre: true, ubicacion: true, estado: true, fechaInicio: true },
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      nombre: true,
+      cliente: true,
+      ubicacion: true,
+      fechaInicio: true,
+      fechaFin: true,
+      estado: true,
+      valorTransmision: true,
+      aporteAuspiciador: true,
+      operadores: true,
+      kits: true,
+    },
   });
 }

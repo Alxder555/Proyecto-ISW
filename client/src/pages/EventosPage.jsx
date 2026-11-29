@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Title,
   Text,
@@ -73,12 +73,21 @@ export default function EventosPage() {
   const handleEventoCreado = async (respuesta) => {
     const eventoCreado = respuesta?.evento || respuesta;
     if (eventoCreado?.id) {
-      setEventos((prev) => [eventoCreado, ...prev]);
+      setEventos((prev) => {
+        const existe = prev.some((item) => item.id === eventoCreado.id);
+        return existe
+          ? prev.map((item) => (item.id === eventoCreado.id ? eventoCreado : item))
+          : [...prev, eventoCreado];
+      });
     } else {
       await cargarEventos();
     }
     setMostrarFormulario(false);
   };
+
+  const eventosOrdenados = useMemo(() => {
+    return [...eventos].sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
+  }, [eventos]);
 
   if (cargando || cargandoAuth) {
     return (
@@ -131,15 +140,20 @@ export default function EventosPage() {
           Listado de Eventos
         </Title>
 
-        {eventos.length === 0 ? (
-          <Paper p="xl" radius="md" withBorder style={{ textAlign: 'center', backgroundColor: '#f8fafc' }}>
+        {eventosOrdenados.length === 0 ? (
+          <Paper
+            p="xl"
+            radius="md"
+            withBorder
+            style={{ textAlign: 'center', backgroundColor: '#f8fafc' }}
+          >
             <Text size="sm" c="dimmed">
               No hay eventos registrados todavía.
             </Text>
           </Paper>
         ) : (
-          <Paper shadow="xs" radius="md" withBorder style={{ overflow: 'hidden' }}>
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <Paper shadow="xs" radius="md" withBorder style={{ overflowX: 'auto' }}>
+            <Table verticalSpacing="sm" horizontalSpacing="md" highlightOnHover>
               <Table.Thead bg="#f1f5f9">
                 <Table.Tr>
                   <Table.Th>ID</Table.Th>
@@ -154,53 +168,68 @@ export default function EventosPage() {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {eventos.map((evento) => (
-                  <Table.Tr key={evento.id}>
-                    <Table.Td>
-                      <Text size="sm" fw={600} c="dimmed">
-                        #{evento.id}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={600} c="indigo">
-                        {evento.nombre}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm">{evento.cliente || '—'}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {evento.ubicacion || '—'}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {formatearFecha(evento.fechaInicio)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {formatearFecha(evento.fechaFin)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge color={colorEstado(evento.estado)} variant="light">
-                        {evento.estado}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={500}>
-                        {formatearMonto(evento.valorTransmision)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={500}>
-                        {formatearMonto(evento.aporteAuspiciador)}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
+                {eventosOrdenados.map((evento) => {
+                  const cliente =
+                    evento.cliente?.nombre ??
+                    evento.cliente ??
+                    evento.nombreCliente ??
+                    '—';
+                  const valorTransmision =
+                    evento.valorTransmision ?? evento.valor_transmision ?? null;
+                  const aporteAuspiciador =
+                    evento.aporteAuspiciador ??
+                    evento.aporte_auspiciador ??
+                    evento.auspiciador ??
+                    null;
+
+                  return (
+                    <Table.Tr key={evento.id}>
+                      <Table.Td>
+                        <Text size="sm" fw={600} c="dimmed">
+                          #{evento.id}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={600} c="indigo">
+                          {evento.nombre}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{cliente || '—'}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {evento.ubicacion || '—'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {formatearFecha(evento.fechaInicio)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {formatearFecha(evento.fechaFin)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge color={colorEstado(evento.estado)} variant="light">
+                          {evento.estado}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {formatearMonto(valorTransmision)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {formatearMonto(aporteAuspiciador)}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
               </Table.Tbody>
             </Table>
           </Paper>
