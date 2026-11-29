@@ -1,147 +1,291 @@
-import React, { useState } from 'react';
-import { 
-    TextInput, 
-    Select, 
-    Button, 
-    Table, 
-    Paper, 
-    Title, 
-    Text, 
-    Group, 
-    Stack, 
-    Alert, 
-    LoadingOverlay,
-    Box
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  LoadingOverlay,
+  Paper,
+  Select,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
 } from '@mantine/core';
-import { obtenerGananciasMes } from '../services/gananciaService.js';
+import { IconRefresh, IconSearch } from '@tabler/icons-react';
+import { obtenerResumenGananciasMes } from '../services/gananciasService';
 
-const GananciasMensuales = () => {
-    const [anio, setAnio] = useState(new Date().getFullYear());
-    const [mes, setMes] = useState(String(new Date().getMonth() + 1));
-    const [dataGanancias, setDataGanancias] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+const MESES = [
+  { value: '1', label: 'Enero' },
+  { value: '2', label: 'Febrero' },
+  { value: '3', label: 'Marzo' },
+  { value: '4', label: 'Abril' },
+  { value: '5', label: 'Mayo' },
+  { value: '6', label: 'Junio' },
+  { value: '7', label: 'Julio' },
+  { value: '8', label: 'Agosto' },
+  { value: '9', label: 'Septiembre' },
+  { value: '10', label: 'Octubre' },
+  { value: '11', label: 'Noviembre' },
+  { value: '12', label: 'Diciembre' },
+];
 
-    const handleConsultar = async (e) => {
-        e.preventDefault();
-        setLoading(true);
-        setError(null);
-        try {
-            const resultado = await obtenerGananciasMes(Number(anio), Number(mes));
-            setDataGanancias(resultado);
-        } catch (err) {
-            setError(err.error || 'No se pudo cargar el resumen');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const mesesOpciones = Array.from({ length: 12 }, (_, i) => ({
-        value: String(i + 1),
-        label: new Date(0, i).toLocaleString('es', { month: 'long' })
-    }));
-
-    return (
-        <Stack spacing="xl">
-            {/* Encabezado */}
-            <Box style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}>
-                <Title order={2} style={{ fontWeight: 700, color: '#1e293b' }}>Resumen de Ganancias Mensuales</Title>
-                <Text size="sm" c="dimmed">Consulta las ganancias financieras y eventos registrados por periodo.</Text>
-            </Box>
-
-            {/* Formulario de selección con Paper */}
-            <Paper shadow="xs" radius="md" p="xl" withBorder style={{ backgroundColor: '#f8fafc', position: 'relative' }}>
-                <LoadingOverlay visible={loading} loaderProps={{ color: 'indigo', type: 'bars' }} />
-                
-                <form onSubmit={handleConsultar}>
-                    <Group align="flex-end" grow>
-                        <TextInput 
-                            label="Año" 
-                            type="number" 
-                            value={anio} 
-                            onChange={(e) => setAnio(e.target.value)} 
-                            required 
-                        />
-                        <Select
-                            label="Mes"
-                            value={String(mes)}
-                            onChange={(value) => setMes(value)}
-                            data={mesesOpciones}
-                        />
-                        <Button type="submit" color="indigo" radius="md">
-                            {loading ? 'Calculando...' : 'Consultar'}
-                        </Button>
-                    </Group>
-                </form>
-            </Paper>
-
-            {error && (
-                <Alert color="red" variant="light" radius="md">
-                    {error}
-                </Alert>
-            )}
-
-            {/* Resultados */}
-            {dataGanancias && (
-                <Stack spacing="lg">
-                    {/* Tarjetas de Métricas */}
-                    <Group grow>
-                        <Paper p="lg" radius="md" withBorder style={{ backgroundColor: '#eff6ff', borderColor: '#dbeafe' }}>
-                            <Text size="sm" c="dimmed" fw={500}>Total Ganancias del Mes</Text>
-                            <Text size="xl" fw={700} c="blue" mt="xs">
-                                ${dataGanancias.totalGananciasMes.toLocaleString()}
-                            </Text>
-                        </Paper>
-                        
-                        <Paper p="lg" radius="md" withBorder style={{ backgroundColor: '#f0fdf4', borderColor: '#dcfce7' }}>
-                            <Text size="sm" c="dimmed" fw={500}>Eventos Activos Registrados</Text>
-                            <Text size="xl" fw={700} c="green" mt="xs">
-                                {dataGanancias.cantidadEventos}
-                            </Text>
-                        </Paper>
-                    </Group>
-
-                    {/* Detalle de Eventos */}
-                    <Box>
-                        <Title order={4} mb="md" style={{ color: '#334155' }}>Detalle de Eventos</Title>
-                        
-                        {dataGanancias.eventos.length === 0 ? (
-                            <Paper p="xl" radius="md" withBorder style={{ textAlign: 'center', backgroundColor: '#f8fafc' }}>
-                                <Text size="sm" c="dimmed">No hay eventos en este periodo.</Text>
-                            </Paper>
-                        ) : (
-                            <Paper shadow="xs" radius="md" withBorder style={{ overflow: 'hidden' }}>
-                                <Table verticalSpacing="sm" horizontalSpacing="md">
-                                    <thead>
-                                        <tr style={{ backgroundColor: '#f1f5f9' }}>
-                                            <th>Evento</th>
-                                            <th>Cliente</th>
-                                            <th>Fecha Fin</th>
-                                            <th>Transmisión</th>
-                                            <th>Auspiciador</th>
-                                            <th>Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {dataGanancias.eventos.map(ev => (
-                                            <tr key={ev.id}>
-                                                <td><Text size="sm" fw={600}>{ev.nombre}</Text></td>
-                                                <td><Text size="sm" c="dimmed">{ev.cliente || 'N/A'}</Text></td>
-                                                <td><Text size="sm" c="dimmed">{new Date(ev.fechaFin).toLocaleDateString()}</Text></td>
-                                                <td><Text size="sm">${ev.valorTransmision.toLocaleString()}</Text></td>
-                                                <td><Text size="sm">${ev.aporteAuspiciador.toLocaleString()}</Text></td>
-                                                <td><Text size="sm" fw={700} c="indigo">${ev.gananciaTotalEvento.toLocaleString()}</Text></td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </Table>
-                            </Paper>
-                        )}
-                    </Box>
-                </Stack>
-            )}
-        </Stack>
-    );
+const formatearMonto = (valor) => {
+  const num = Number(valor || 0);
+  if (Number.isNaN(num)) return '$0';
+  return num.toLocaleString('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    maximumFractionDigits: 0,
+  });
 };
 
-export default GananciasMensuales;
+const formatearFecha = (fechaIso) => {
+  if (!fechaIso) return '—';
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return '—';
+  return fecha.toLocaleDateString('es-CL', { dateStyle: 'short' });
+};
+
+const colorEstado = (estado) => {
+  const normalizado = String(estado || '').toUpperCase();
+  if (normalizado === 'ACTIVO' || normalizado === 'EN_CURSO') return 'teal';
+  if (normalizado === 'FINALIZADO' || normalizado === 'COMPLETADO') return 'indigo';
+  if (normalizado === 'CANCELADO' || normalizado === 'ANULADO') return 'red';
+  return 'gray';
+};
+
+const obtenerMontoEvento = (ev) =>
+  Number(
+    ev?.gananciaTotalEvento ??
+      ev?.totalGanancias ??
+      ev?.gananciaNeta ??
+      ev?.ganancia ??
+      0
+  );
+
+function GananciasPage() {
+  const ahora = new Date();
+  const anioActual = ahora.getFullYear();
+
+  const [anio, setAnio] = useState(String(anioActual));
+  const [mes, setMes] = useState(String(ahora.getMonth() + 1));
+  const [busqueda, setBusqueda] = useState('');
+  const [estado, setEstado] = useState(null);
+
+  const [resumen, setResumen] = useState({
+    totalGananciasMes: 0,
+    totalEventos: 0,
+    eventos: [],
+  });
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+
+  const opcionesAnio = useMemo(
+    () =>
+      Array.from({ length: 6 }, (_, idx) => {
+        const y = String(anioActual - 3 + idx);
+        return { value: y, label: y };
+      }),
+    [anioActual]
+  );
+
+  const opcionesEstado = useMemo(() => {
+    const estadosBase = ['ACTIVO', 'FINALIZADO'];
+    const estadosUnicos = Array.from(
+      new Set([
+        ...estadosBase,
+        ...(resumen.eventos || []).map((ev) => ev.estado).filter(Boolean),
+      ])
+    );
+    return estadosUnicos.map((val) => ({ value: val, label: val }));
+  }, [resumen.eventos]);
+
+  const cargarGanancias = useCallback(async () => {
+    setCargando(true);
+    setError('');
+    try {
+      const data = await obtenerResumenGananciasMes(anio, mes);
+      setResumen({
+        totalGananciasMes: Number(data?.totalGananciasMes ?? 0),
+        totalEventos: Number(
+          data?.cantidadEventos ?? data?.totalEventos ?? (data?.eventos?.length || 0)
+        ),
+        eventos: Array.isArray(data?.eventos) ? data.eventos : [],
+      });
+    } catch (err) {
+      setError(err.message || 'Error al cargar el resumen de ganancias');
+    } finally {
+      setCargando(false);
+    }
+  }, [anio, mes]);
+
+  useEffect(() => {
+    cargarGanancias();
+  }, [cargarGanancias]);
+
+  const filtrados = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    return resumen.eventos.filter((ev) => {
+      const coincideEstado = !estado || ev.estado === estado;
+      const coincideTexto =
+        !texto ||
+        [ev.nombre, ev.cliente].some((campo) => campo?.toLowerCase().includes(texto));
+      return coincideEstado && coincideTexto;
+    });
+  }, [resumen.eventos, busqueda, estado]);
+
+  const hayFiltros = busqueda.trim() !== '' || estado !== null;
+  const nombreMes = MESES.find((m) => m.value === mes)?.label || mes;
+
+  const totalMostrado = useMemo(() => {
+    if (!hayFiltros) return resumen.totalGananciasMes;
+    return filtrados.reduce((acc, ev) => acc + obtenerMontoEvento(ev), 0);
+  }, [hayFiltros, resumen.totalGananciasMes, filtrados]);
+
+  const eventosMostrados = hayFiltros ? filtrados.length : resumen.totalEventos;
+
+  return (
+    <Stack style={{ position: 'relative' }}>
+      <LoadingOverlay visible={cargando} />
+
+      <Group justify="space-between" align="flex-end">
+        <div>
+          <Title order={2}>Ganancias</Title>
+          {!cargando && !error && (
+            <Text size="sm" c="dimmed">
+              {filtrados.length} de {resumen.eventos.length} eventos en {nombreMes} {anio}
+            </Text>
+          )}
+        </div>
+        <Group>
+          <Button
+            variant="default"
+            leftSection={<IconRefresh size={16} />}
+            onClick={cargarGanancias}
+            loading={cargando}
+          >
+            Actualizar
+          </Button>
+        </Group>
+      </Group>
+
+      <Group>
+        <Select
+          placeholder="Año"
+          data={opcionesAnio}
+          value={anio}
+          onChange={(val) => val && setAnio(val)}
+          w={{ base: '50%', sm: 130 }}
+        />
+        <Select
+          placeholder="Mes"
+          data={MESES}
+          value={mes}
+          onChange={(val) => val && setMes(val)}
+          w={{ base: '50%', sm: 160 }}
+        />
+        <TextInput
+          placeholder="Buscar por evento o cliente"
+          leftSection={<IconSearch size={16} />}
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.currentTarget.value)}
+          w={{ base: '100%', sm: 280 }}
+        />
+        <Select
+          placeholder="Todos los estados"
+          data={opcionesEstado}
+          value={estado}
+          onChange={setEstado}
+          clearable
+          w={{ base: '100%', sm: 190 }}
+        />
+      </Group>
+
+      {error ? (
+        <Alert color="red" title="No se pudieron cargar las ganancias">
+          <Group justify="space-between">
+            <Text size="sm">{error}</Text>
+            <Button size="xs" variant="light" color="red" onClick={cargarGanancias}>
+              Reintentar
+            </Button>
+          </Group>
+        </Alert>
+      ) : (
+        <>
+          <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <Paper withBorder p="md" radius="md">
+              <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+                Total ganancias del mes
+              </Text>
+              <Text size="xl" fw={700} c="teal" mt={4}>
+                {formatearMonto(totalMostrado)}
+              </Text>
+            </Paper>
+            <Paper withBorder p="md" radius="md">
+              <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+                Eventos evaluados
+              </Text>
+              <Text size="xl" fw={700} mt={4}>
+                {eventosMostrados}
+              </Text>
+            </Paper>
+          </SimpleGrid>
+
+          <Paper withBorder radius="md" style={{ overflowX: 'auto' }}>
+            <Table verticalSpacing="sm" horizontalSpacing="md">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>ID</Table.Th>
+                  <Table.Th>Evento</Table.Th>
+                  <Table.Th>Cliente</Table.Th>
+                  <Table.Th>Fecha inicio</Table.Th>
+                  <Table.Th>Estado</Table.Th>
+                  <Table.Th>Ganancia evento</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {filtrados.length === 0 ? (
+                  <Table.Tr>
+                    <Table.Td colSpan={6}>
+                      <Text size="sm" c="dimmed" ta="center" py="md">
+                        {hayFiltros
+                          ? 'Ningún evento coincide con los filtros aplicados'
+                          : 'Aún no hay eventos registrados para este período'}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                ) : (
+                  filtrados.map((ev) => {
+                    const idEvento = ev.eventoId ?? ev.id;
+                    const montoEvento = obtenerMontoEvento(ev);
+                    return (
+                      <Table.Tr key={idEvento}>
+                        <Table.Td>#{idEvento}</Table.Td>
+                        <Table.Td fw={500}>{ev.nombre}</Table.Td>
+                        <Table.Td>{ev.cliente || '—'}</Table.Td>
+                        <Table.Td>{formatearFecha(ev.fechaInicio)}</Table.Td>
+                        <Table.Td>
+                          <Badge color={colorEstado(ev.estado)} variant="light">
+                            {ev.estado || '—'}
+                          </Badge>
+                        </Table.Td>
+                        <Table.Td fw={600} c="teal">
+                          {formatearMonto(montoEvento)}
+                        </Table.Td>
+                      </Table.Tr>
+                    );
+                  })
+                )}
+              </Table.Tbody>
+            </Table>
+          </Paper>
+        </>
+      )}
+    </Stack>
+  );
+}
+
+export default GananciasPage;

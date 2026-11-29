@@ -1,241 +1,240 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Container,
   Title,
+  Text,
   Button,
-  Group,
-  Modal,
-  TextInput,
-  MultiSelect,
+  Table,
   Paper,
   Stack,
-  Table,
-  Badge,
-  Text,
+  Group,
+  Alert,
   LoadingOverlay,
-  ActionIcon
+  Badge,
+  Box,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
-import { Navbar } from '../components/Navbar';
-import { getEventos, createEvento, deleteEvento } from '../services/eventosService';
-import { getOperadores } from '../services/operadoresService';
+import { obtenerEventos } from '../services/eventoService';
+import { FormularioEvento } from '../components/FormularioEvento';
+import { useAuth } from '../services/AuthContext';
+
+const formatearFecha = (fechaIso) => {
+  if (!fechaIso) return '—';
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return '—';
+  return fecha.toLocaleString('es-CL', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+};
+
+const formatearMonto = (valor) => {
+  if (valor === null || valor === undefined || valor === '') return '—';
+  const num = Number(valor);
+  if (Number.isNaN(num)) return '—';
+  return num.toLocaleString('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    maximumFractionDigits: 0,
+  });
+};
+
+const colorEstado = (estado) => {
+  if (estado === 'ACTIVO') return 'teal';
+  if (estado === 'FINALIZADO') return 'indigo';
+  if (estado === 'CANCELADO') return 'red';
+  return 'gray';
+};
 
 export default function EventosPage() {
   const [eventos, setEventos] = useState([]);
-  const [operadoresOptions, setOperadoresOptions] = useState([]);
-  const [kitsOptions, setKitsOptions] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
 
-  const form = useForm({
-    initialValues: {
-      cliente: '',
-      fecha: '',
-      hora: '',
-      ubicacion: '',
-      operadoresIds: [],
-      kitsIds: []
-    },
-    validate: {
-      cliente: (val) => (val ? null : 'El cliente es obligatorio'),
-      fecha: (val) => (val ? null : 'La fecha es obligatoria'),
-      ubicacion: (val) => (val ? null : 'La ubicación es obligatoria')
-    }
-  });
+  const { usuario, cargando: cargandoAuth } = useAuth();
+  const puedeCrearEvento = Boolean(usuario?.rolSupervisor || usuario?.rolAdministrador);
 
-  const cargarDatos = async () => {
-    setLoading(true);
+  const cargarEventos = async () => {
+    setCargando(true);
+    setError('');
     try {
-      const [dataEventos, dataOps] = await Promise.all([
-        getEventos().catch(() => []),
-        getOperadores().catch(() => [])
-      ]);
-
-      setEventos(dataEventos);
-
-      // Mapear solo operadores disponibles
-      setOperadoresOptions(
-        dataOps
-          .filter((op) => op.disponible)
-          .map((op) => ({ value: String(op.id), label: `${op.nombre} (${op.funcion})` }))
-      );
-
-      // Kits de prueba (o conectables con tu servicio de kits)
-      setKitsOptions([
-        { value: '1', label: 'Kit Transmisión Pro 4K' },
-        { value: '2', label: 'Kit Audio Inalámbrico' },
-        { value: '3', label: 'Kit Iluminación LED Terreno' }
-      ]);
+      const data = await obtenerEventos();
+      setEventos(Array.isArray(data) ? data : data.eventos || []);
     } catch (err) {
-      console.error('Error al cargar datos:', err);
+      setError(err.message || 'Error al cargar los eventos');
     } finally {
-      setLoading(false);
+      setCargando(false);
     }
   };
 
   useEffect(() => {
-    cargarDatos();
+    cargarEventos();
   }, []);
 
-  const handleSubmit = async (values) => {
-    try {
-      const fechaHoraIso = new Date(`${values.fecha}T${values.hora || '00:00'}`).toISOString();
-
-      await createEvento({
-        cliente: values.cliente,
-        fecha: fechaHoraIso,
-        ubicacion: values.ubicacion,
-        operadoresIds: values.operadoresIds.map(Number),
-        kitsIds: values.kitsIds.map(Number)
+  const handleEventoCreado = async (respuesta) => {
+    const eventoCreado = respuesta?.evento || respuesta;
+    if (eventoCreado?.id) {
+      setEventos((prev) => {
+        const existe = prev.some((item) => item.id === eventoCreado.id);
+        return existe
+          ? prev.map((item) => (item.id === eventoCreado.id ? eventoCreado : item))
+          : [...prev, eventoCreado];
       });
-
-      setModalOpen(false);
-      form.reset();
-      cargarDatos();
-    } catch (err) {
-      console.error('Error al agendar evento:', err);
+    } else {
+      await cargarEventos();
     }
+    setMostrarFormulario(false);
   };
 
-  const handleEliminar = async (id) => {
-    if (window.confirm('¿Seguro que deseas eliminar este evento?')) {
-      try {
-        await deleteEvento(id);
-        cargarDatos();
-      } catch (err) {
-        console.error('Error al eliminar evento:', err);
-      }
-    }
-  };
+  const eventosOrdenados = useMemo(() => {
+    return [...eventos].sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
+  }, [eventos]);
+
+  if (cargando || cargandoAuth) {
+    return (
+      <Box style={{ position: 'relative', minHeight: '200px' }}>
+        <LoadingOverlay visible loaderProps={{ color: 'indigo', type: 'bars' }} />
+      </Box>
+    );
+  }
 
   return (
-    <Container size="lg" py="xl">
-      <Navbar />
-
-      <Group justify="space-between" mb="lg">
-        <div>
-          <Title order={2}>Agendamiento de Eventos</Title>
-          <Text color="dimmed" size="sm">
-            Asignación de clientes, operadores y kits de trabajo
+    <Stack gap="xl">
+      <Group
+        justify="space-between"
+        align="center"
+        style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}
+      >
+        <Box>
+          <Title order={2} fw={700} c="#1e293b">
+            Eventos de Transmisión
+          </Title>
+          <Text size="sm" c="dimmed">
+            Planifica, administra y supervisa las transmisiones programadas.
           </Text>
-        </div>
-        <Button onClick={() => setModalOpen(true)}>+ Agregar Evento</Button>
+        </Box>
+
+        {puedeCrearEvento && (
+          <Button
+            color={mostrarFormulario ? 'gray' : 'indigo'}
+            variant={mostrarFormulario ? 'light' : 'filled'}
+            radius="md"
+            onClick={() => setMostrarFormulario((prev) => !prev)}
+          >
+            {mostrarFormulario ? 'Cerrar formulario' : '+ Nuevo Evento'}
+          </Button>
+        )}
       </Group>
 
-      <Paper shadow="xs" p="md" withBorder style={{ position: 'relative' }}>
-        <LoadingOverlay visible={loading} overlayBlur={2} />
-        <Table highlightOnHover>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Cliente</th>
-              <th>Fecha y Hora</th>
-              <th>Ubicación</th>
-              <th>Operadores</th>
-              <th>Kits</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {eventos.length === 0 && !loading ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', color: 'gray' }}>
-                  No hay eventos agendados aún.
-                </td>
-              </tr>
-            ) : (
-              eventos.map((ev) => (
-                <tr key={ev.id}>
-                  <td>#{ev.id}</td>
-                  <td><strong>{ev.cliente}</strong></td>
-                  <td>{new Date(ev.fecha).toLocaleString()}</td>
-                  <td>{ev.ubicacion}</td>
-                  <td>
-                    {ev.operadores?.map((op) => (
-                      <Badge key={op.id} color="blue" size="sm" mr={4}>
-                        {op.nombre}
-                      </Badge>
-                    ))}
-                  </td>
-                  <td>
-                    {ev.kits?.map((k) => (
-                      <Badge key={k.id} color="teal" size="sm" mr={4}>
-                        {k.nombre}
-                      </Badge>
-                    ))}
-                  </td>
-                  <td>
-                    <Badge color={ev.estado === 'ACTIVO' ? 'green' : 'gray'}>
-                      {ev.estado}
-                    </Badge>
-                  </td>
-                  <td>
-                    <ActionIcon color="red" onClick={() => handleEliminar(ev.id)}>
-                      🗑️
-                    </ActionIcon>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </Table>
-      </Paper>
+      {error && (
+        <Alert color="red" variant="light" radius="md">
+          {error}
+        </Alert>
+      )}
 
-      <Modal
-        opened={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Agendar Nuevo Evento"
-        centered
-      >
-        <form onSubmit={form.onSubmit(handleSubmit)}>
-          <Stack spacing="sm">
-            <TextInput
-              label="Cliente"
-              placeholder="Nombre del cliente o empresa"
-              required
-              {...form.getInputProps('cliente')}
-            />
-            <Group grow>
-              <TextInput
-                type="date"
-                label="Fecha"
-                required
-                {...form.getInputProps('fecha')}
-              />
-              <TextInput
-                type="time"
-                label="Hora"
-                {...form.getInputProps('hora')}
-              />
-            </Group>
-            <TextInput
-              label="Ubicación"
-              placeholder="Dirección / Lugar del evento"
-              required
-              {...form.getInputProps('ubicacion')}
-            />
-            <MultiSelect
-              label="Operadores Asignados"
-              placeholder="Seleccionar personal disponible"
-              data={operadoresOptions}
-              {...form.getInputProps('operadoresIds')}
-            />
-            <MultiSelect
-              label="Kits de Equipos"
-              placeholder="Seleccionar kits"
-              data={kitsOptions}
-              {...form.getInputProps('kitsIds')}
-            />
-            <Group justify="flex-end" mt="md">
-              <Button variant="default" onClick={() => setModalOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Guardar Evento</Button>
-            </Group>
-          </Stack>
-        </form>
-      </Modal>
-    </Container>
+      {puedeCrearEvento && mostrarFormulario && (
+        <FormularioEvento onCreado={handleEventoCreado} />
+      )}
+
+      <Box>
+        <Title order={4} mb="md" c="#334155">
+          Listado de Eventos
+        </Title>
+
+        {eventosOrdenados.length === 0 ? (
+          <Paper
+            p="xl"
+            radius="md"
+            withBorder
+            style={{ textAlign: 'center', backgroundColor: '#f8fafc' }}
+          >
+            <Text size="sm" c="dimmed">
+              No hay eventos registrados todavía.
+            </Text>
+          </Paper>
+        ) : (
+          <Paper shadow="xs" radius="md" withBorder style={{ overflowX: 'auto' }}>
+            <Table verticalSpacing="sm" horizontalSpacing="md" highlightOnHover>
+              <Table.Thead bg="#f1f5f9">
+                <Table.Tr>
+                  <Table.Th>ID</Table.Th>
+                  <Table.Th>Nombre</Table.Th>
+                  <Table.Th>Cliente</Table.Th>
+                  <Table.Th>Ubicación</Table.Th>
+                  <Table.Th>Inicio</Table.Th>
+                  <Table.Th>Término</Table.Th>
+                  <Table.Th>Estado</Table.Th>
+                  <Table.Th>Transmisión</Table.Th>
+                  <Table.Th>Auspiciador</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {eventosOrdenados.map((evento) => {
+                  const cliente =
+                    evento.cliente?.nombre ??
+                    evento.cliente ??
+                    evento.nombreCliente ??
+                    '—';
+                  const valorTransmision =
+                    evento.valorTransmision ?? evento.valor_transmision ?? null;
+                  const aporteAuspiciador =
+                    evento.aporteAuspiciador ??
+                    evento.aporte_auspiciador ??
+                    evento.auspiciador ??
+                    null;
+
+                  return (
+                    <Table.Tr key={evento.id}>
+                      <Table.Td>
+                        <Text size="sm" fw={600} c="dimmed">
+                          #{evento.id}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={600} c="indigo">
+                          {evento.nombre}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm">{cliente || '—'}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {evento.ubicacion || '—'}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {formatearFecha(evento.fechaInicio)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {formatearFecha(evento.fechaFin)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge color={colorEstado(evento.estado)} variant="light">
+                          {evento.estado}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {formatearMonto(valorTransmision)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={500}>
+                          {formatearMonto(aporteAuspiciador)}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Paper>
+        )}
+      </Box>
+    </Stack>
   );
 }
