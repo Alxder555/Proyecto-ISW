@@ -1,4 +1,4 @@
-import { tokenStorage } from './apiFetch.js';
+import { apiFetch } from './apiFetch.js';
 
 export function listarEventos() {
   return apiFetch('/eventos');

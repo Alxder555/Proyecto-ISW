@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { registrarIncidenteSiCorresponde } from './incidente.service.js';
 
 export const crearAsignacion = ({ eventoId, kitId, detalles }) => {
     return prisma.$transaction(async (tx) => {
@@ -98,9 +99,25 @@ export const registrarDevolucion = ({ asignacionId, detalles }) => {
                     observaciones: d.observaciones,
                 },
             });
+
+            const equipoActual = await tx.equipo.findUnique({
+                where: { id: d.equipoId },
+                select: { estado: true },
+            });
+
             await tx.equipo.update({
                 where: { id: d.equipoId },
                 data: { estado: d.estadoDevolucion },
+            });
+
+            await registrarIncidenteSiCorresponde(tx, {
+                equipoId: d.equipoId,
+                estadoAnterior: equipoActual.estado,
+                estadoNuevo: d.estadoDevolucion,
+                origen: 'DEVOLUCION',
+                eventoId: asignacion.eventoId,
+                asignacionId: asignacion.id,
+                observaciones: d.observaciones,
             });
         }
         const asignacionActualizada = await tx.asignacionKit.update({

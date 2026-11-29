@@ -1,23 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-    ActionIcon, Alert, Badge, Button, Group, Loader, Stack, Table, Text, TextInput, Title,
-    Tooltip,
-} from '@mantine/core';
+import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconEye, IconPlus, IconRefresh, IconSearch, IconPencil } from '@tabler/icons-react';
+import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
 import { useAuth } from '../services/AuthContext';
 import { useEventos } from '../hooks/useEventos';
 import { useKits } from '../hooks/useKits';
 import { listarOperadores } from '../services/operadorService';
 import { tienePrivilegio } from '../config/menu';
-import { estadoEvento } from '../config/estadosEvento';
-import { formatoFechaCalendario } from '../utils/fechas';
+import EventosTable from '../components/EventosTable';
 import EventoFormModal from '../components/EventoFormModal';
 import EventoDrawer from '../components/EventoDrawer';
 
 function EventosPage() {
     const { usuario } = useAuth();
-    const puedeCrear = tienePrivilegio(usuario, ['rolSupervisor']);
+    const puedeEditar = tienePrivilegio(usuario, ['rolSupervisor']);
 
     const { eventos, cargando, error, agregarEvento, editarEvento, recargar } = useEventos();
     const { kits } = useKits();
@@ -27,14 +23,14 @@ function EventosPage() {
     const [modalAbierto, modal] = useDisclosure(false);
     const [drawerAbierto, drawer] = useDisclosure(false);
     const [seleccionadoId, setSeleccionadoId] = useState(null);
+    const [eventoEditando, setEventoEditando] = useState(null);
     const [busqueda, setBusqueda] = useState('');
     const [exito, setExito] = useState(null);
-    const [eventoEditando, setEventoEditando] = useState(null);
 
     useEffect(() => {
-        if (!puedeCrear) return;
+        if (!puedeEditar) return;
         listarOperadores().then(setOperadores).catch((err) => setErrorOperadores(err.message));
-    }, [puedeCrear]);
+    }, [puedeEditar]);
 
     const seleccionado = eventos.find((e) => e.id === seleccionadoId) ?? null;
 
@@ -45,16 +41,6 @@ function EventosPage() {
             [e.nombre, e.cliente, e.ubicacion].some((v) => v?.toLowerCase().includes(texto)),
         );
     }, [eventos, busqueda]);
-
-    async function crear(datos) {
-        const evento = await agregarEvento(datos);
-        setExito(`Evento "${evento.nombre}" creado correctamente`);
-    }
-
-    function abrirDetalle(evento) {
-        setSeleccionadoId(evento.id);
-        drawer.open();
-    }
 
     function abrirNuevo() {
         setEventoEditando(null);
@@ -77,6 +63,11 @@ function EventosPage() {
         }
     }
 
+    function abrirDetalle(evento) {
+        setSeleccionadoId(evento.id);
+        drawer.open();
+    }
+
     return (
         <Stack>
             <Group justify="space-between" align="flex-end">
@@ -97,8 +88,8 @@ function EventosPage() {
                     >
                         Actualizar
                     </Button>
-                    {puedeCrear && (
-                        <Button leftSection={<IconPlus size={16} />} onClick={modal.open}>
+                    {puedeEditar && (
+                        <Button leftSection={<IconPlus size={16} />} onClick={abrirNuevo}>
                             Nuevo evento
                         </Button>
                     )}
@@ -133,63 +124,18 @@ function EventosPage() {
                         </Button>
                     </Group>
                 </Alert>
-            ) : cargando && eventos.length === 0 ? (
-                <Loader />
-            ) : filtrados.length === 0 ? (
-                <Text c="dimmed">
-                    {eventos.length === 0
-                        ? 'Aún no hay eventos registrados'
-                        : 'Ningún evento coincide con la búsqueda'}
-                </Text>
             ) : (
-                <Table.ScrollContainer minWidth={720}>
-                    <Table highlightOnHover verticalSpacing="sm">
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Nombre</Table.Th>
-                                <Table.Th>Cliente</Table.Th>
-                                <Table.Th>Ubicación</Table.Th>
-                                <Table.Th>Inicio</Table.Th>
-                                <Table.Th>Término</Table.Th>
-                                <Table.Th>Estado</Table.Th>
-                                <Table.Th />
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {filtrados.map((e) => {
-                                const estado = estadoEvento(e.estado);
-                                return (
-                                    <Table.Tr key={e.id}>
-                                        <Table.Td>{e.nombre}</Table.Td>
-                                        <Table.Td>{e.cliente || '—'}</Table.Td>
-                                        <Table.Td>{e.ubicacion}</Table.Td>
-                                        <Table.Td>{formatoFechaCalendario(e.fechaInicio)}</Table.Td>
-                                        <Table.Td>{formatoFechaCalendario(e.fechaFin)}</Table.Td>
-                                        <Table.Td>
-                                            <Badge color={estado.color} variant="light">{estado.label}</Badge>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Group gap={4} wrap="nowrap">
-                                                <Tooltip label="Ver detalle">
-                                                    <ActionIcon variant="subtle" onClick={() => abrirDetalle(e)} aria-label="Ver evento">
-                                                        <IconEye size={16} />
-                                                    </ActionIcon>
-                                                </Tooltip>
-                                                {puedeCrear && (
-                                                    <Tooltip label="Editar">
-                                                        <ActionIcon variant="subtle" onClick={() => abrirEdicion(e)} aria-label="Editar evento">
-                                                            <IconPencil size={16} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                )}
-                                            </Group>
-                                        </Table.Td>
-                                    </Table.Tr>
-                                );
-                            })}
-                        </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
+                <EventosTable
+                    eventos={filtrados}
+                    cargando={cargando}
+                    onVer={abrirDetalle}
+                    onEditar={puedeEditar ? abrirEdicion : undefined}
+                    mensajeVacio={
+                        eventos.length === 0
+                            ? 'Aún no hay eventos registrados'
+                            : 'Ningún evento coincide con la búsqueda'
+                    }
+                />
             )}
 
             <EventoFormModal
@@ -205,7 +151,7 @@ function EventosPage() {
                 opened={drawerAbierto}
                 onClose={drawer.close}
                 evento={seleccionado}
-                onEditar={puedeCrear ? abrirEdicion : undefined}
+                onEditar={puedeEditar ? abrirEdicion : undefined}
             />
         </Stack>
     );

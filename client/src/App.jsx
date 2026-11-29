@@ -17,6 +17,7 @@ import AsignacionesPage from './pages/AsignacionesPage';
 import DashboardPage from "./pages/DashboardPage";
 import OperadoresPage from "./pages/OperadoresPage";
 import EventosPage from './pages/EventosPage';
+import IncidentesPage from './pages/IncidentesPage';
 
 function App() {
   return (
@@ -41,7 +42,7 @@ function App() {
                 <Route path="dashboard" element={<DashboardPage />} />
                 <Route path="operadores" element={<OperadoresPage />} />
                 <Route path="usuarios" element={<UsuariosPage />} />
-                <Route path="notificaciones" element={<PaginaPendiente/>}/>
+                <Route path="incidentes" element={<IncidentesPage/>}/>
               </Route>
             </Route>
           </Route>

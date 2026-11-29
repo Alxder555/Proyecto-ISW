@@ -5,12 +5,11 @@ import {
   IconCash,
   IconHome,
   IconPackages,
-  IconReceipt,
   IconTruckDelivery,
   IconUser,
   IconUsers,
-  IconTrendingUp,
   IconCurrencyDollar,
+  IconAlertTriangle
 } from '@tabler/icons-react';
 
 export const INICIO = { label: 'Inicio', to: '/inicio', icon: IconHome };
@@ -67,8 +66,8 @@ export const SECCIONES = [
         descripcion: 'Contacto y estado de disponibilidad para terreno',
         privilegios: ['rolSupervisor','rolAdministrador'],
       }, {
-        label: 'Notificaciones',
-        to: '/notificaciones',
+        label: 'Incidentes',
+        to: '/incidentes',
         icon: IconListCheck,
         descripcion: 'Reportes de inventario y finanzas',
         privilegios: ['rolSupervisor','rolAdministrador']
