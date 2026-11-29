@@ -9,7 +9,7 @@
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "email": "2@correo.com", "password": "pass1234" }
+{ "email": "admin@correo.com", "password": "admin123" }
 
 ###
 @token = {{login.response.body.token}}
@@ -261,3 +261,52 @@ Content-Type: application/json
 GET {{baseUrl}}/eventos
 Authorization: Bearer {{token}}
 Content-Type: application/json
+
+### Retirar un equipo del kit
+POST {{baseUrl}}/kits/1/equipos/2/retirar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "motivo": "Equipo dañado en evento" }
+
+### Reemplazar un equipo (el 3 entra, el 1 sale)
+POST {{baseUrl}}/kits/1/equipos/1/reemplazar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nuevoEquipoId": 3, "motivo": "Falla de fábrica" }
+
+### Debe fallar con 409: el kit está entregado a un evento
+POST {{baseUrl}}/kits/1/equipos/1/retirar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Cambiar estado y quitar la fecha de término
+PATCH {{baseUrl}}/eventos/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "estado": "FINALIZADO", "fechaFin": null }
+
+### Reemplazar operadores y kits
+PATCH {{baseUrl}}/eventos/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "operadoresIds": [1], "kitsIds": [] }
+
+### Debe fallar con 400: término anterior al inicio
+PATCH {{baseUrl}}/eventos/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "fechaFin": "2000-01-01" }
+
+### Debe fallar con 404: evento inexistente
+PATCH {{baseUrl}}/eventos/9999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nombre": "Nada" }

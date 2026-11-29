@@ -34,12 +34,47 @@ export const asignarEquipo = async (req, res, next) => {
         const equipo = await kitService.asignarEquipoAKit(req.params.id, equipoId, motivo);
         return res.status(200).json(equipo);
     } catch (error) {
-        if (error.code === 'KIT_NOT_FOUND' || error.code === "EQUPO_NOT_FOUND") {
+        if (error.code === 'KIT_NOT_FOUND' || error.code === "EQUIPO_NOT_FOUND") {
             return res.status(404).json({ error: error.message });
         }
         if (error.code === 'EQUIPO_NO_DISPONIBLE') {
             return res.status(409).json({ error: error.message });
         }
         next(error);
+    }
+}
+
+const CODIGOS_404 = ['KIT_NOT_FOUND', 'EQUIPO_NOT_FOUND'];
+const CODIGOS_409 = ['EQUIPO_NO_EN_KIT', 'KIT_ENTREGADO', 'EQUIPO_NO_DISPONIBLE', 'REEMPLAZO_IGUAL'];
+
+const responderError = (error, res, next) => {
+    if (CODIGOS_404.includes(error.code)) {
+        return res.status(404).json({ error: error.message });
+    }
+    if (CODIGOS_409.includes(error.code)) {
+        return res.status(409).json({ error: error.message });
+    }
+    next(error);
+}
+
+export const retirarEquipo = async (req, res, next) => {
+    try {
+        const { motivo } = req.body;
+        const equipo = await kitService.retirarEquipoDeKit(req.params.id, req.params.equipoId, motivo);
+        return res.status(200).json(equipo);
+    } catch (error) {
+        responderError(error, res, next);
+    }
+}
+
+export const reemplazarEquipo = async (req, res, next) => {
+    try {
+        const { nuevoEquipoId, motivo } = req.body;
+        const resultado = await kitService.reemplazarEquipoDeKit(
+            req.params.id, req.params.equipoId, nuevoEquipoId, motivo,
+        );
+        return res.status(200).json(resultado);
+    } catch (error) {
+        responderError(error, res, next);
     }
 }

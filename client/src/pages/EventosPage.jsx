@@ -1,241 +1,214 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Container,
-  Title,
-  Button,
-  Group,
-  Modal,
-  TextInput,
-  MultiSelect,
-  Paper,
-  Stack,
-  Table,
-  Badge,
-  Text,
-  LoadingOverlay,
-  ActionIcon
+    ActionIcon, Alert, Badge, Button, Group, Loader, Stack, Table, Text, TextInput, Title,
+    Tooltip,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
-import { Navbar } from '../components/Navbar';
-import { getEventos, createEvento, deleteEvento } from '../services/eventosService';
-import { getOperadores } from '../services/operadoresService';
+import { useDisclosure } from '@mantine/hooks';
+import { IconEye, IconPlus, IconRefresh, IconSearch, IconPencil } from '@tabler/icons-react';
+import { useAuth } from '../services/AuthContext';
+import { useEventos } from '../hooks/useEventos';
+import { useKits } from '../hooks/useKits';
+import { listarOperadores } from '../services/operadorService';
+import { tienePrivilegio } from '../config/menu';
+import { estadoEvento } from '../config/estadosEvento';
+import { formatoFechaCalendario } from '../utils/fechas';
+import EventoFormModal from '../components/EventoFormModal';
+import EventoDrawer from '../components/EventoDrawer';
 
-export default function EventosPage() {
-  const [eventos, setEventos] = useState([]);
-  const [operadoresOptions, setOperadoresOptions] = useState([]);
-  const [kitsOptions, setKitsOptions] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
+function EventosPage() {
+    const { usuario } = useAuth();
+    const puedeCrear = tienePrivilegio(usuario, ['rolSupervisor']);
 
-  const form = useForm({
-    initialValues: {
-      cliente: '',
-      fecha: '',
-      hora: '',
-      ubicacion: '',
-      operadoresIds: [],
-      kitsIds: []
-    },
-    validate: {
-      cliente: (val) => (val ? null : 'El cliente es obligatorio'),
-      fecha: (val) => (val ? null : 'La fecha es obligatoria'),
-      ubicacion: (val) => (val ? null : 'La ubicación es obligatoria')
+    const { eventos, cargando, error, agregarEvento, editarEvento, recargar } = useEventos();
+    const { kits } = useKits();
+    const [operadores, setOperadores] = useState([]);
+    const [errorOperadores, setErrorOperadores] = useState(null);
+
+    const [modalAbierto, modal] = useDisclosure(false);
+    const [drawerAbierto, drawer] = useDisclosure(false);
+    const [seleccionadoId, setSeleccionadoId] = useState(null);
+    const [busqueda, setBusqueda] = useState('');
+    const [exito, setExito] = useState(null);
+    const [eventoEditando, setEventoEditando] = useState(null);
+
+    useEffect(() => {
+        if (!puedeCrear) return;
+        listarOperadores().then(setOperadores).catch((err) => setErrorOperadores(err.message));
+    }, [puedeCrear]);
+
+    const seleccionado = eventos.find((e) => e.id === seleccionadoId) ?? null;
+
+    const filtrados = useMemo(() => {
+        const texto = busqueda.trim().toLowerCase();
+        if (!texto) return eventos;
+        return eventos.filter((e) =>
+            [e.nombre, e.cliente, e.ubicacion].some((v) => v?.toLowerCase().includes(texto)),
+        );
+    }, [eventos, busqueda]);
+
+    async function crear(datos) {
+        const evento = await agregarEvento(datos);
+        setExito(`Evento "${evento.nombre}" creado correctamente`);
     }
-  });
 
-  const cargarDatos = async () => {
-    setLoading(true);
-    try {
-      const [dataEventos, dataOps] = await Promise.all([
-        getEventos().catch(() => []),
-        getOperadores().catch(() => [])
-      ]);
-
-      setEventos(dataEventos);
-
-      // Mapear solo operadores disponibles
-      setOperadoresOptions(
-        dataOps
-          .filter((op) => op.disponible)
-          .map((op) => ({ value: String(op.id), label: `${op.nombre} (${op.funcion})` }))
-      );
-
-      // Kits de prueba (o conectables con tu servicio de kits)
-      setKitsOptions([
-        { value: '1', label: 'Kit Transmisión Pro 4K' },
-        { value: '2', label: 'Kit Audio Inalámbrico' },
-        { value: '3', label: 'Kit Iluminación LED Terreno' }
-      ]);
-    } catch (err) {
-      console.error('Error al cargar datos:', err);
-    } finally {
-      setLoading(false);
+    function abrirDetalle(evento) {
+        setSeleccionadoId(evento.id);
+        drawer.open();
     }
-  };
 
-  useEffect(() => {
-    cargarDatos();
-  }, []);
-
-  const handleSubmit = async (values) => {
-    try {
-      const fechaHoraIso = new Date(`${values.fecha}T${values.hora || '00:00'}`).toISOString();
-
-      await createEvento({
-        cliente: values.cliente,
-        fecha: fechaHoraIso,
-        ubicacion: values.ubicacion,
-        operadoresIds: values.operadoresIds.map(Number),
-        kitsIds: values.kitsIds.map(Number)
-      });
-
-      setModalOpen(false);
-      form.reset();
-      cargarDatos();
-    } catch (err) {
-      console.error('Error al agendar evento:', err);
+    function abrirNuevo() {
+        setEventoEditando(null);
+        modal.open();
     }
-  };
 
-  const handleEliminar = async (id) => {
-    if (window.confirm('¿Seguro que deseas eliminar este evento?')) {
-      try {
-        await deleteEvento(id);
-        cargarDatos();
-      } catch (err) {
-        console.error('Error al eliminar evento:', err);
-      }
+    function abrirEdicion(evento) {
+        setEventoEditando(evento);
+        drawer.close(); // si se abrió desde el detalle
+        modal.open();
     }
-  };
 
-  return (
-    <Container size="lg" py="xl">
-      <Navbar />
+    async function guardar(datos) {
+        if (eventoEditando) {
+            const evento = await editarEvento(eventoEditando.id, datos);
+            setExito(`Evento "${evento.nombre}" actualizado correctamente`);
+        } else {
+            const evento = await agregarEvento(datos);
+            setExito(`Evento "${evento.nombre}" creado correctamente`);
+        }
+    }
 
-      <Group justify="space-between" mb="lg">
-        <div>
-          <Title order={2}>Agendamiento de Eventos</Title>
-          <Text color="dimmed" size="sm">
-            Asignación de clientes, operadores y kits de trabajo
-          </Text>
-        </div>
-        <Button onClick={() => setModalOpen(true)}>+ Agregar Evento</Button>
-      </Group>
+    return (
+        <Stack>
+            <Group justify="space-between" align="flex-end">
+                <div>
+                    <Title order={2}>Eventos</Title>
+                    {!cargando && !error && (
+                        <Text size="sm" c="dimmed">
+                            {filtrados.length} de {eventos.length} eventos
+                        </Text>
+                    )}
+                </div>
+                <Group>
+                    <Button
+                        variant="default"
+                        leftSection={<IconRefresh size={16} />}
+                        onClick={recargar}
+                        loading={cargando}
+                    >
+                        Actualizar
+                    </Button>
+                    {puedeCrear && (
+                        <Button leftSection={<IconPlus size={16} />} onClick={modal.open}>
+                            Nuevo evento
+                        </Button>
+                    )}
+                </Group>
+            </Group>
 
-      <Paper shadow="xs" p="md" withBorder style={{ position: 'relative' }}>
-        <LoadingOverlay visible={loading} overlayBlur={2} />
-        <Table highlightOnHover>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Cliente</th>
-              <th>Fecha y Hora</th>
-              <th>Ubicación</th>
-              <th>Operadores</th>
-              <th>Kits</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {eventos.length === 0 && !loading ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', color: 'gray' }}>
-                  No hay eventos agendados aún.
-                </td>
-              </tr>
-            ) : (
-              eventos.map((ev) => (
-                <tr key={ev.id}>
-                  <td>#{ev.id}</td>
-                  <td><strong>{ev.cliente}</strong></td>
-                  <td>{new Date(ev.fecha).toLocaleString()}</td>
-                  <td>{ev.ubicacion}</td>
-                  <td>
-                    {ev.operadores?.map((op) => (
-                      <Badge key={op.id} color="blue" size="sm" mr={4}>
-                        {op.nombre}
-                      </Badge>
-                    ))}
-                  </td>
-                  <td>
-                    {ev.kits?.map((k) => (
-                      <Badge key={k.id} color="teal" size="sm" mr={4}>
-                        {k.nombre}
-                      </Badge>
-                    ))}
-                  </td>
-                  <td>
-                    <Badge color={ev.estado === 'ACTIVO' ? 'green' : 'gray'}>
-                      {ev.estado}
-                    </Badge>
-                  </td>
-                  <td>
-                    <ActionIcon color="red" onClick={() => handleEliminar(ev.id)}>
-                      🗑️
-                    </ActionIcon>
-                  </td>
-                </tr>
-              ))
+            {exito && (
+                <Alert color="green" variant="light" withCloseButton onClose={() => setExito(null)}>
+                    {exito}
+                </Alert>
             )}
-          </tbody>
-        </Table>
-      </Paper>
+            {errorOperadores && (
+                <Alert color="orange" variant="light" title="No se pudieron cargar los operadores">
+                    {errorOperadores}
+                </Alert>
+            )}
 
-      <Modal
-        opened={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Agendar Nuevo Evento"
-        centered
-      >
-        <form onSubmit={form.onSubmit(handleSubmit)}>
-          <Stack spacing="sm">
             <TextInput
-              label="Cliente"
-              placeholder="Nombre del cliente o empresa"
-              required
-              {...form.getInputProps('cliente')}
+                placeholder="Buscar por nombre, cliente o ubicación"
+                leftSection={<IconSearch size={16} />}
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.currentTarget.value)}
+                w={{ base: '100%', sm: 360 }}
             />
-            <Group grow>
-              <TextInput
-                type="date"
-                label="Fecha"
-                required
-                {...form.getInputProps('fecha')}
-              />
-              <TextInput
-                type="time"
-                label="Hora"
-                {...form.getInputProps('hora')}
-              />
-            </Group>
-            <TextInput
-              label="Ubicación"
-              placeholder="Dirección / Lugar del evento"
-              required
-              {...form.getInputProps('ubicacion')}
+
+            {error ? (
+                <Alert color="red" title="No se pudieron cargar los eventos">
+                    <Group justify="space-between">
+                        <Text size="sm">{error}</Text>
+                        <Button size="xs" variant="light" color="red" onClick={recargar}>
+                            Reintentar
+                        </Button>
+                    </Group>
+                </Alert>
+            ) : cargando && eventos.length === 0 ? (
+                <Loader />
+            ) : filtrados.length === 0 ? (
+                <Text c="dimmed">
+                    {eventos.length === 0
+                        ? 'Aún no hay eventos registrados'
+                        : 'Ningún evento coincide con la búsqueda'}
+                </Text>
+            ) : (
+                <Table.ScrollContainer minWidth={720}>
+                    <Table highlightOnHover verticalSpacing="sm">
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Nombre</Table.Th>
+                                <Table.Th>Cliente</Table.Th>
+                                <Table.Th>Ubicación</Table.Th>
+                                <Table.Th>Inicio</Table.Th>
+                                <Table.Th>Término</Table.Th>
+                                <Table.Th>Estado</Table.Th>
+                                <Table.Th />
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {filtrados.map((e) => {
+                                const estado = estadoEvento(e.estado);
+                                return (
+                                    <Table.Tr key={e.id}>
+                                        <Table.Td>{e.nombre}</Table.Td>
+                                        <Table.Td>{e.cliente || '—'}</Table.Td>
+                                        <Table.Td>{e.ubicacion}</Table.Td>
+                                        <Table.Td>{formatoFechaCalendario(e.fechaInicio)}</Table.Td>
+                                        <Table.Td>{formatoFechaCalendario(e.fechaFin)}</Table.Td>
+                                        <Table.Td>
+                                            <Badge color={estado.color} variant="light">{estado.label}</Badge>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Group gap={4} wrap="nowrap">
+                                                <Tooltip label="Ver detalle">
+                                                    <ActionIcon variant="subtle" onClick={() => abrirDetalle(e)} aria-label="Ver evento">
+                                                        <IconEye size={16} />
+                                                    </ActionIcon>
+                                                </Tooltip>
+                                                {puedeCrear && (
+                                                    <Tooltip label="Editar">
+                                                        <ActionIcon variant="subtle" onClick={() => abrirEdicion(e)} aria-label="Editar evento">
+                                                            <IconPencil size={16} />
+                                                        </ActionIcon>
+                                                    </Tooltip>
+                                                )}
+                                            </Group>
+                                        </Table.Td>
+                                    </Table.Tr>
+                                );
+                            })}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+
+            <EventoFormModal
+                opened={modalAbierto}
+                onClose={modal.close}
+                onSubmit={guardar}
+                operadores={operadores}
+                kits={kits}
+                evento={eventoEditando}
             />
-            <MultiSelect
-              label="Operadores Asignados"
-              placeholder="Seleccionar personal disponible"
-              data={operadoresOptions}
-              {...form.getInputProps('operadoresIds')}
+
+            <EventoDrawer
+                opened={drawerAbierto}
+                onClose={drawer.close}
+                evento={seleccionado}
+                onEditar={puedeCrear ? abrirEdicion : undefined}
             />
-            <MultiSelect
-              label="Kits de Equipos"
-              placeholder="Seleccionar kits"
-              data={kitsOptions}
-              {...form.getInputProps('kitsIds')}
-            />
-            <Group justify="flex-end" mt="md">
-              <Button variant="default" onClick={() => setModalOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit">Guardar Evento</Button>
-            </Group>
-          </Stack>
-        </form>
-      </Modal>
-    </Container>
-  );
+        </Stack>
+    );
 }
+
+export default EventosPage;

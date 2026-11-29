@@ -9,6 +9,7 @@ import authRoutes from './auth.routes.js';
 import { autenticar } from "../middlewares/auth.middleware.js";
 import usuarioRoutes from './usuario.routes.js';
 import gananciasRoutes from './ganancias.routes.js';
+import operadoresRoutes from './operador.routes.js';
 
 
 const router = Router();
@@ -21,6 +22,8 @@ router.use('/usuarios',usuarioRoutes)
 router.use('/equipos', equipoRoutes);
 router.use('/kit', kitRoutes);
 router.use('/asignacion', asignacionRoutes);
+
+router.use('/operadores',operadoresRoutes)
 
 router.use('/gastos', gastoRoutes);
 router.get('/eventos/:id/rentabilidad', obtenerRentabilidad);

@@ -15,3 +15,11 @@ export function crearKit(data) {
 export function agregarEquipoAKit(kitId, data) {
   return apiFetch(`/kit/${kitId}/equipos`, { method: 'POST', body: data });
 }
+
+export function retirarEquipoDeKit(kitId, equipoId, data = {}) {
+  return apiFetch(`/kit/${kitId}/equipos/${equipoId}/retirar`, { method: 'POST', body: data });
+}
+
+export function reemplazarEquipoDeKit(kitId, equipoId, data) {
+  return apiFetch(`/kit/${kitId}/equipos/${equipoId}/reemplazar`, { method: 'POST', body: data });
+}

@@ -8,7 +8,7 @@ import { IconEye, IconPlus, IconRefresh } from '@tabler/icons-react';
 import { useAuth } from '../services/AuthContext';
 import { useAsignaciones } from '../hooks/useAsignaciones';
 import { useKits } from '../hooks/useKits';
-import { obtenerEventos } from '../services/eventoService';
+import { listarEventos } from '../services/eventoService';
 import { tienePrivilegio } from '../config/menu';
 import AsignacionFormModal from '../components/AsignacionFormModal';
 import AsignacionDrawer from '../components/AsignacionDrawer';
@@ -34,7 +34,7 @@ function AsignacionesPage() {
   const [exito, setExito] = useState(null);
 
   useEffect(() => {
-    obtenerEventos().then(setEventos).catch((err) => setErrorEventos(err.message));
+    listarEventos().then(setEventos).catch((err) => setErrorEventos(err.message));
   }, []);
 
   const kitsLibres = useMemo(() => kits.filter((k) => k.estado === 'LIBRE'), [kits]);

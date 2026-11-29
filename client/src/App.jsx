@@ -14,7 +14,7 @@ import UsuariosPage from './pages/UsuariosPage';
 import KitsPage from './pages/KitsPage';
 import AsignacionesPage from './pages/AsignacionesPage';
 import DashboardPage from "./pages/DashboardPage";
-import OperadoresPage  from "./pages/OperadoresPage"; 
+import OperadoresPage from "./pages/OperadoresPage";
 import EventosPage from './pages/EventosPage';
 
 function App() {
@@ -32,13 +32,14 @@ function App() {
                 <Route path="equipos" element={<EquiposPage />} />
                 <Route path="kits" element={<KitsPage />} />
                 <Route path="asignaciones" element={<AsignacionesPage />} />
-                <Route path="eventos" element={<PaginaPendiente titulo="Eventos" />} />
+                <Route path="eventos" element={<EventosPage />} />
                 <Route path="gastos" element={<GastosPage />} />
                 <Route path="ganancias" element={<GananciasPage />} />
                 <Route path="reportes" element={<ReportesPage />} />
                 <Route path="dashboard" element={<DashboardPage />} />
-                <Route path="operadores" element={<OperadoresPage />} /> 
+                <Route path="operadores" element={<OperadoresPage />} />
                 <Route path="usuarios" element={<UsuariosPage />} />
+                <Route path="notificaciones" element={<PaginaPendiente/>}/>
               </Route>
             </Route>
           </Route>
