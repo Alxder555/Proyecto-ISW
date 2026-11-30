@@ -10,6 +10,8 @@ const VALORES_NUEVO = {
   fechaInicio: '',
   fechaFin: '',
   estado: 'ACTIVO',
+  valorTransmision: '',
+  aporteAuspiciador: '',
   operadoresIds: [],
   kitsIds: [],
 };
@@ -23,10 +25,18 @@ function valoresDesde(evento) {
   return {
     nombre: evento.nombre,
     cliente: evento.cliente ?? '',
-    ubicacion: evento.ubicacion,
+    ubicacion: evento.ubicacion ?? '',
     fechaInicio: aFecha(evento.fechaInicio),
     fechaFin: aFecha(evento.fechaFin),
     estado: evento.estado,
+    valorTransmision:
+      evento.valorTransmision !== null && evento.valorTransmision !== undefined
+        ? String(evento.valorTransmision)
+        : '',
+    aporteAuspiciador:
+      evento.aporteAuspiciador !== null && evento.aporteAuspiciador !== undefined
+        ? String(evento.aporteAuspiciador)
+        : '',
     operadoresIds: aIds(evento.operadores),
     kitsIds: aIds(evento.kits),
   };
@@ -47,6 +57,24 @@ function EventoFormModal({ opened, onClose, onSubmit, operadores, kits, evento =
         v && values.fechaInicio && v < values.fechaInicio
           ? 'La fecha de término no puede ser anterior al inicio'
           : null,
+      valorTransmision: (v) => {
+        if (v === '' || v === null || v === undefined) {
+          return 'El valor de transmisión es requerido';
+        }
+        const num = Number(v);
+        if (Number.isNaN(num) || num < 0) {
+          return 'Debe ser un monto válido mayor o igual a 0';
+        }
+        return null;
+      },
+      aporteAuspiciador: (v) => {
+        if (v === '' || v === null || v === undefined) return null;
+        const num = Number(v);
+        if (Number.isNaN(num) || num < 0) {
+          return 'Debe ser un monto válido mayor o igual a 0';
+        }
+        return null;
+      },
     },
   });
 
@@ -66,8 +94,10 @@ function EventoFormModal({ opened, onClose, onSubmit, operadores, kits, evento =
         nombre: v.nombre.trim(),
         ubicacion: v.ubicacion.trim(),
         fechaInicio: v.fechaInicio,
+        valorTransmision: Number(v.valorTransmision),
         ...(v.cliente.trim() && { cliente: v.cliente.trim() }),
         ...(v.fechaFin && { fechaFin: v.fechaFin }),
+        ...(v.aporteAuspiciador !== '' && { aporteAuspiciador: Number(v.aporteAuspiciador) }),
         ...(v.operadoresIds.length > 0 && { operadoresIds: v.operadoresIds.map(Number) }),
         ...(v.kitsIds.length > 0 && { kitsIds: v.kitsIds.map(Number) }),
       };
@@ -82,6 +112,13 @@ function EventoFormModal({ opened, onClose, onSubmit, operadores, kits, evento =
     if (v.fechaInicio !== original.fechaInicio) payload.fechaInicio = v.fechaInicio;
     if (v.fechaFin !== original.fechaFin) payload.fechaFin = v.fechaFin || null;
     if (v.estado !== original.estado) payload.estado = v.estado;
+    if (v.valorTransmision !== original.valorTransmision) {
+      payload.valorTransmision = Number(v.valorTransmision);
+    }
+    if (v.aporteAuspiciador !== original.aporteAuspiciador) {
+      payload.aporteAuspiciador =
+        v.aporteAuspiciador === '' ? null : Number(v.aporteAuspiciador);
+    }
     if (!mismosIds(v.operadoresIds, original.operadoresIds)) {
       payload.operadoresIds = v.operadoresIds.map(Number);
     }
@@ -158,6 +195,26 @@ function EventoFormModal({ opened, onClose, onSubmit, operadores, kits, evento =
               label="Fecha de término"
               min={form.values.fechaInicio || undefined}
               {...form.getInputProps('fechaFin')}
+            />
+          </Group>
+
+          <Group grow align="flex-start">
+            <TextInput
+              type="number"
+              label="Valor transmisión ($)"
+              placeholder="0"
+              min="0"
+              step="1"
+              required
+              {...form.getInputProps('valorTransmision')}
+            />
+            <TextInput
+              type="number"
+              label="Aporte auspiciador ($)"
+              placeholder="0"
+              min="0"
+              step="1"
+              {...form.getInputProps('aporteAuspiciador')}
             />
           </Group>
 
