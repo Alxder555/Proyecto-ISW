@@ -10,27 +10,27 @@ router.use(autenticar);
 
 router.get(
   '/',
-  requierePrivilegio('CONTADOR', 'SUPERVISOR', 'INVENTARIO'),
+  requierePrivilegio('CONTADOR', 'ADMINISTRADOR'),
   gastoController.obtenerGastos
 );
 
 router.post(
   '/',
-  requierePrivilegio('CONTADOR', 'SUPERVISOR'),
+  requierePrivilegio('CONTADOR', 'ADMINISTRADOR'),
   validate(crearGastoSchema),
   gastoController.crearGasto
 );
 
 router.put(
   '/:id',
-  requierePrivilegio('CONTADOR', 'SUPERVISOR'),
+  requierePrivilegio('CONTADOR', 'ADMINISTRADOR'),
   validate(actualizarGastoSchema),
   gastoController.actualizarGasto
 );
 
 router.delete(
   '/:id',
-  requierePrivilegio('CONTADOR', 'SUPERVISOR'),
+  requierePrivilegio('CONTADOR', 'ADMINISTRADOR'),
   gastoController.eliminarGasto
 );
 
