@@ -53,3 +53,7 @@ export const crearEventoSchema = eventoBaseSchema.refine(
 export const actualizarEventoSchema = eventoBaseSchema
   .partial()
   .refine(validarRangoFechas, mensajeRangoFechas);
+
+export const eventoIdParamSchema = z.object({
+  id: z.coerce.number().int().positive({ error: 'El id del evento debe ser un número válido' }),
+});

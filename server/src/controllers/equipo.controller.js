@@ -31,10 +31,13 @@ export const obtenerEquipo = async (req, res, next) => {
 }
 
 export const actualizarEquipo = async (req, res, next) => {
-    try{
-        const equipo = await equipoService.actualizarEquipo(req.params.id,req.body);
+    try {
+        const equipo = await equipoService.actualizarEquipo(req.params.id, req.body);
         return res.status(200).json(equipo);
-    }catch(error){
+    } catch (error) {
+        if (error.code === 'EQUIPO_NOT_FOUND') {
+            return res.status(404).json({ error: error.message });
+        }
         next(error);
     }
 }

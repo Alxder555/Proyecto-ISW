@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
-  Badge,
   Button,
   Group,
   LoadingOverlay,
@@ -9,53 +8,14 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
 import { IconRefresh, IconSearch } from '@tabler/icons-react';
-import { obtenerResumenGananciasMes } from '../services/gananciasService';
-
-const MESES = [
-  { value: '1', label: 'Enero' },
-  { value: '2', label: 'Febrero' },
-  { value: '3', label: 'Marzo' },
-  { value: '4', label: 'Abril' },
-  { value: '5', label: 'Mayo' },
-  { value: '6', label: 'Junio' },
-  { value: '7', label: 'Julio' },
-  { value: '8', label: 'Agosto' },
-  { value: '9', label: 'Septiembre' },
-  { value: '10', label: 'Octubre' },
-  { value: '11', label: 'Noviembre' },
-  { value: '12', label: 'Diciembre' },
-];
-
-const formatearMonto = (valor) => {
-  const num = Number(valor || 0);
-  if (Number.isNaN(num)) return '$0';
-  return num.toLocaleString('es-CL', {
-    style: 'currency',
-    currency: 'CLP',
-    maximumFractionDigits: 0,
-  });
-};
-
-const formatearFecha = (fechaIso) => {
-  if (!fechaIso) return '—';
-  const fecha = new Date(fechaIso);
-  if (Number.isNaN(fecha.getTime())) return '—';
-  return fecha.toLocaleDateString('es-CL', { dateStyle: 'short' });
-};
-
-const colorEstado = (estado) => {
-  const normalizado = String(estado || '').toUpperCase();
-  if (normalizado === 'ACTIVO' || normalizado === 'EN_CURSO') return 'teal';
-  if (normalizado === 'FINALIZADO' || normalizado === 'COMPLETADO') return 'indigo';
-  if (normalizado === 'CANCELADO' || normalizado === 'ANULADO') return 'red';
-  return 'gray';
-};
+import GananciasTable from '../components/GananciasTable';
+import { formatearMontoCLP, MESES } from '../config/finanzas';
+import { useGananciasMes } from '../hooks/useFinanzas';
 
 const obtenerMontoEvento = (ev) =>
   Number(
@@ -75,13 +35,7 @@ function GananciasPage() {
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState(null);
 
-  const [resumen, setResumen] = useState({
-    totalGananciasMes: 0,
-    totalEventos: 0,
-    eventos: [],
-  });
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
+  const { resumen, cargando, error, recargar } = useGananciasMes(anio, mes);
 
   const opcionesAnio = useMemo(
     () =>
@@ -102,29 +56,6 @@ function GananciasPage() {
     );
     return estadosUnicos.map((val) => ({ value: val, label: val }));
   }, [resumen.eventos]);
-
-  const cargarGanancias = useCallback(async () => {
-    setCargando(true);
-    setError('');
-    try {
-      const data = await obtenerResumenGananciasMes(anio, mes);
-      setResumen({
-        totalGananciasMes: Number(data?.totalGananciasMes ?? 0),
-        totalEventos: Number(
-          data?.cantidadEventos ?? data?.totalEventos ?? (data?.eventos?.length || 0)
-        ),
-        eventos: Array.isArray(data?.eventos) ? data.eventos : [],
-      });
-    } catch (err) {
-      setError(err.message || 'Error al cargar el resumen de ganancias');
-    } finally {
-      setCargando(false);
-    }
-  }, [anio, mes]);
-
-  useEffect(() => {
-    cargarGanancias();
-  }, [cargarGanancias]);
 
   const filtrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -164,7 +95,7 @@ function GananciasPage() {
           <Button
             variant="default"
             leftSection={<IconRefresh size={16} />}
-            onClick={cargarGanancias}
+            onClick={recargar}
             loading={cargando}
           >
             Actualizar
@@ -208,7 +139,7 @@ function GananciasPage() {
         <Alert color="red" title="No se pudieron cargar las ganancias">
           <Group justify="space-between">
             <Text size="sm">{error}</Text>
-            <Button size="xs" variant="light" color="red" onClick={cargarGanancias}>
+            <Button size="xs" variant="light" color="red" onClick={recargar}>
               Reintentar
             </Button>
           </Group>
@@ -221,7 +152,7 @@ function GananciasPage() {
                 Total ganancias del mes
               </Text>
               <Text size="xl" fw={700} c="teal" mt={4}>
-                {formatearMonto(totalMostrado)}
+                {formatearMontoCLP(totalMostrado)}
               </Text>
             </Paper>
             <Paper withBorder p="md" radius="md">
@@ -234,54 +165,7 @@ function GananciasPage() {
             </Paper>
           </SimpleGrid>
 
-          <Paper withBorder radius="md" style={{ overflowX: 'auto' }}>
-            <Table verticalSpacing="sm" horizontalSpacing="md">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>ID</Table.Th>
-                  <Table.Th>Evento</Table.Th>
-                  <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Fecha inicio</Table.Th>
-                  <Table.Th>Estado</Table.Th>
-                  <Table.Th>Ganancia evento</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {filtrados.length === 0 ? (
-                  <Table.Tr>
-                    <Table.Td colSpan={6}>
-                      <Text size="sm" c="dimmed" ta="center" py="md">
-                        {hayFiltros
-                          ? 'Ningún evento coincide con los filtros aplicados'
-                          : 'Aún no hay eventos registrados para este período'}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ) : (
-                  filtrados.map((ev) => {
-                    const idEvento = ev.eventoId ?? ev.id;
-                    const montoEvento = obtenerMontoEvento(ev);
-                    return (
-                      <Table.Tr key={idEvento}>
-                        <Table.Td>#{idEvento}</Table.Td>
-                        <Table.Td fw={500}>{ev.nombre}</Table.Td>
-                        <Table.Td>{ev.cliente || '—'}</Table.Td>
-                        <Table.Td>{formatearFecha(ev.fechaInicio)}</Table.Td>
-                        <Table.Td>
-                          <Badge color={colorEstado(ev.estado)} variant="light">
-                            {ev.estado || '—'}
-                          </Badge>
-                        </Table.Td>
-                        <Table.Td fw={600} c="teal">
-                          {formatearMonto(montoEvento)}
-                        </Table.Td>
-                      </Table.Tr>
-                    );
-                  })
-                )}
-              </Table.Tbody>
-            </Table>
-          </Paper>
+          <GananciasTable eventos={filtrados} hayFiltros={hayFiltros} />
         </>
       )}
     </Stack>

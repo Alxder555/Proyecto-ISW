@@ -1,240 +1,160 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Title,
-  Text,
-  Button,
-  Table,
-  Paper,
-  Stack,
-  Group,
-  Alert,
-  LoadingOverlay,
-  Badge,
-  Box,
-} from '@mantine/core';
-import { obtenerEventos } from '../services/eventoService';
-import { FormularioEvento } from '../components/FormularioEvento';
+import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
 import { useAuth } from '../services/AuthContext';
+import { useEventos } from '../hooks/useEventos';
+import { useKits } from '../hooks/useKits';
+import { listarOperadores } from '../services/operadorService';
+import { tienePrivilegio } from '../config/menu';
+import EventosTable from '../components/EventosTable';
+import EventoFormModal from '../components/EventoFormModal';
+import EventoDrawer from '../components/EventoDrawer';
 
-const formatearFecha = (fechaIso) => {
-  if (!fechaIso) return '—';
-  const fecha = new Date(fechaIso);
-  if (Number.isNaN(fecha.getTime())) return '—';
-  return fecha.toLocaleString('es-CL', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-};
+function EventosPage() {
+    const { usuario } = useAuth();
+    const puedeEditar = tienePrivilegio(usuario, ['rolSupervisor']);
 
-const formatearMonto = (valor) => {
-  if (valor === null || valor === undefined || valor === '') return '—';
-  const num = Number(valor);
-  if (Number.isNaN(num)) return '—';
-  return num.toLocaleString('es-CL', {
-    style: 'currency',
-    currency: 'CLP',
-    maximumFractionDigits: 0,
-  });
-};
+    const { eventos, cargando, error, agregarEvento, editarEvento, recargar } = useEventos();
+    const { kits } = useKits();
+    const [operadores, setOperadores] = useState([]);
+    const [errorOperadores, setErrorOperadores] = useState(null);
 
-const colorEstado = (estado) => {
-  if (estado === 'ACTIVO') return 'teal';
-  if (estado === 'FINALIZADO') return 'indigo';
-  if (estado === 'CANCELADO') return 'red';
-  return 'gray';
-};
+    const [modalAbierto, modal] = useDisclosure(false);
+    const [drawerAbierto, drawer] = useDisclosure(false);
+    const [seleccionadoId, setSeleccionadoId] = useState(null);
+    const [eventoEditando, setEventoEditando] = useState(null);
+    const [busqueda, setBusqueda] = useState('');
+    const [exito, setExito] = useState(null);
 
-export default function EventosPage() {
-  const [eventos, setEventos] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
-  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+    useEffect(() => {
+        if (!puedeEditar) return;
+        listarOperadores().then(setOperadores).catch((err) => setErrorOperadores(err.message));
+    }, [puedeEditar]);
 
-  const { usuario, cargando: cargandoAuth } = useAuth();
-  const puedeCrearEvento = Boolean(usuario?.rolSupervisor || usuario?.rolAdministrador);
+    const seleccionado = eventos.find((e) => e.id === seleccionadoId) ?? null;
 
-  const cargarEventos = async () => {
-    setCargando(true);
-    setError('');
-    try {
-      const data = await obtenerEventos();
-      setEventos(Array.isArray(data) ? data : data.eventos || []);
-    } catch (err) {
-      setError(err.message || 'Error al cargar los eventos');
-    } finally {
-      setCargando(false);
+    const filtrados = useMemo(() => {
+        const texto = busqueda.trim().toLowerCase();
+        if (!texto) return eventos;
+        return eventos.filter((e) =>
+            [e.nombre, e.cliente, e.ubicacion].some((v) => v?.toLowerCase().includes(texto)),
+        );
+    }, [eventos, busqueda]);
+
+    function abrirNuevo() {
+        setEventoEditando(null);
+        modal.open();
     }
-  };
 
-  useEffect(() => {
-    cargarEventos();
-  }, []);
-
-  const handleEventoCreado = async (respuesta) => {
-    const eventoCreado = respuesta?.evento || respuesta;
-    if (eventoCreado?.id) {
-      setEventos((prev) => {
-        const existe = prev.some((item) => item.id === eventoCreado.id);
-        return existe
-          ? prev.map((item) => (item.id === eventoCreado.id ? eventoCreado : item))
-          : [...prev, eventoCreado];
-      });
-    } else {
-      await cargarEventos();
+    function abrirEdicion(evento) {
+        setEventoEditando(evento);
+        drawer.close(); // si se abrió desde el detalle
+        modal.open();
     }
-    setMostrarFormulario(false);
-  };
 
-  const eventosOrdenados = useMemo(() => {
-    return [...eventos].sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0));
-  }, [eventos]);
+    async function guardar(datos) {
+        if (eventoEditando) {
+            const evento = await editarEvento(eventoEditando.id, datos);
+            setExito(`Evento "${evento.nombre}" actualizado correctamente`);
+        } else {
+            const evento = await agregarEvento(datos);
+            setExito(`Evento "${evento.nombre}" creado correctamente`);
+        }
+    }
 
-  if (cargando || cargandoAuth) {
+    function abrirDetalle(evento) {
+        setSeleccionadoId(evento.id);
+        drawer.open();
+    }
+
     return (
-      <Box style={{ position: 'relative', minHeight: '200px' }}>
-        <LoadingOverlay visible loaderProps={{ color: 'indigo', type: 'bars' }} />
-      </Box>
+        <Stack>
+            <Group justify="space-between" align="flex-end">
+                <div>
+                    <Title order={2}>Eventos</Title>
+                    {!cargando && !error && (
+                        <Text size="sm" c="dimmed">
+                            {filtrados.length} de {eventos.length} eventos
+                        </Text>
+                    )}
+                </div>
+                <Group>
+                    <Button
+                        variant="default"
+                        leftSection={<IconRefresh size={16} />}
+                        onClick={recargar}
+                        loading={cargando}
+                    >
+                        Actualizar
+                    </Button>
+                    {puedeEditar && (
+                        <Button leftSection={<IconPlus size={16} />} onClick={abrirNuevo}>
+                            Nuevo evento
+                        </Button>
+                    )}
+                </Group>
+            </Group>
+
+            {exito && (
+                <Alert color="green" variant="light" withCloseButton onClose={() => setExito(null)}>
+                    {exito}
+                </Alert>
+            )}
+            {errorOperadores && (
+                <Alert color="orange" variant="light" title="No se pudieron cargar los operadores">
+                    {errorOperadores}
+                </Alert>
+            )}
+
+            <TextInput
+                placeholder="Buscar por nombre, cliente o ubicación"
+                leftSection={<IconSearch size={16} />}
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.currentTarget.value)}
+                w={{ base: '100%', sm: 360 }}
+            />
+
+            {error ? (
+                <Alert color="red" title="No se pudieron cargar los eventos">
+                    <Group justify="space-between">
+                        <Text size="sm">{error}</Text>
+                        <Button size="xs" variant="light" color="red" onClick={recargar}>
+                            Reintentar
+                        </Button>
+                    </Group>
+                </Alert>
+            ) : (
+                <EventosTable
+                    eventos={filtrados}
+                    cargando={cargando}
+                    onVer={abrirDetalle}
+                    onEditar={puedeEditar ? abrirEdicion : undefined}
+                    mensajeVacio={
+                        eventos.length === 0
+                            ? 'Aún no hay eventos registrados'
+                            : 'Ningún evento coincide con la búsqueda'
+                    }
+                />
+            )}
+
+            <EventoFormModal
+                opened={modalAbierto}
+                onClose={modal.close}
+                onSubmit={guardar}
+                operadores={operadores}
+                kits={kits}
+                evento={eventoEditando}
+            />
+
+            <EventoDrawer
+                opened={drawerAbierto}
+                onClose={drawer.close}
+                evento={seleccionado}
+                onEditar={puedeEditar ? abrirEdicion : undefined}
+            />
+        </Stack>
     );
-  }
-
-  return (
-    <Stack gap="xl">
-      <Group
-        justify="space-between"
-        align="center"
-        style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem' }}
-      >
-        <Box>
-          <Title order={2} fw={700} c="#1e293b">
-            Eventos de Transmisión
-          </Title>
-          <Text size="sm" c="dimmed">
-            Planifica, administra y supervisa las transmisiones programadas.
-          </Text>
-        </Box>
-
-        {puedeCrearEvento && (
-          <Button
-            color={mostrarFormulario ? 'gray' : 'indigo'}
-            variant={mostrarFormulario ? 'light' : 'filled'}
-            radius="md"
-            onClick={() => setMostrarFormulario((prev) => !prev)}
-          >
-            {mostrarFormulario ? 'Cerrar formulario' : '+ Nuevo Evento'}
-          </Button>
-        )}
-      </Group>
-
-      {error && (
-        <Alert color="red" variant="light" radius="md">
-          {error}
-        </Alert>
-      )}
-
-      {puedeCrearEvento && mostrarFormulario && (
-        <FormularioEvento onCreado={handleEventoCreado} />
-      )}
-
-      <Box>
-        <Title order={4} mb="md" c="#334155">
-          Listado de Eventos
-        </Title>
-
-        {eventosOrdenados.length === 0 ? (
-          <Paper
-            p="xl"
-            radius="md"
-            withBorder
-            style={{ textAlign: 'center', backgroundColor: '#f8fafc' }}
-          >
-            <Text size="sm" c="dimmed">
-              No hay eventos registrados todavía.
-            </Text>
-          </Paper>
-        ) : (
-          <Paper shadow="xs" radius="md" withBorder style={{ overflowX: 'auto' }}>
-            <Table verticalSpacing="sm" horizontalSpacing="md" highlightOnHover>
-              <Table.Thead bg="#f1f5f9">
-                <Table.Tr>
-                  <Table.Th>ID</Table.Th>
-                  <Table.Th>Nombre</Table.Th>
-                  <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Ubicación</Table.Th>
-                  <Table.Th>Inicio</Table.Th>
-                  <Table.Th>Término</Table.Th>
-                  <Table.Th>Estado</Table.Th>
-                  <Table.Th>Transmisión</Table.Th>
-                  <Table.Th>Auspiciador</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {eventosOrdenados.map((evento) => {
-                  const cliente =
-                    evento.cliente?.nombre ??
-                    evento.cliente ??
-                    evento.nombreCliente ??
-                    '—';
-                  const valorTransmision =
-                    evento.valorTransmision ?? evento.valor_transmision ?? null;
-                  const aporteAuspiciador =
-                    evento.aporteAuspiciador ??
-                    evento.aporte_auspiciador ??
-                    evento.auspiciador ??
-                    null;
-
-                  return (
-                    <Table.Tr key={evento.id}>
-                      <Table.Td>
-                        <Text size="sm" fw={600} c="dimmed">
-                          #{evento.id}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" fw={600} c="indigo">
-                          {evento.nombre}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{cliente || '—'}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {evento.ubicacion || '—'}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {formatearFecha(evento.fechaInicio)}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {formatearFecha(evento.fechaFin)}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge color={colorEstado(evento.estado)} variant="light">
-                          {evento.estado}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" fw={500}>
-                          {formatearMonto(valorTransmision)}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" fw={500}>
-                          {formatearMonto(aporteAuspiciador)}
-                        </Text>
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
-              </Table.Tbody>
-            </Table>
-          </Paper>
-        )}
-      </Box>
-    </Stack>
-  );
 }
+
+export default EventosPage;
