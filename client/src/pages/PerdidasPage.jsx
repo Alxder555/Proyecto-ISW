@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
-  Badge,
   Button,
   Group,
   LoadingOverlay,
@@ -9,52 +8,23 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
 import { IconRefresh, IconSearch } from '@tabler/icons-react';
-import { obtenerPerdidasMes } from '../services/perdidasService';
+import PerdidasTable from '../components/PerdidasTable';
+import { formatearMontoCLP, MESES } from '../config/finanzas';
+import { usePerdidasMes } from '../hooks/useFinanzas';
 
-const MESES = [
-  { value: '1', label: 'Enero' },
-  { value: '2', label: 'Febrero' },
-  { value: '3', label: 'Marzo' },
-  { value: '4', label: 'Abril' },
-  { value: '5', label: 'Mayo' },
-  { value: '6', label: 'Junio' },
-  { value: '7', label: 'Julio' },
-  { value: '8', label: 'Agosto' },
-  { value: '9', label: 'Septiembre' },
-  { value: '10', label: 'Octubre' },
-  { value: '11', label: 'Noviembre' },
-  { value: '12', label: 'Diciembre' },
-];
-
-const formatearMonto = (valor) => {
-  const num = Number(valor || 0);
-  if (Number.isNaN(num)) return '$0';
-  return num.toLocaleString('es-CL', {
-    style: 'currency',
-    currency: 'CLP',
-    maximumFractionDigits: 0,
-  });
-};
-
-const formatearFecha = (fechaIso) => {
-  if (!fechaIso) return '—';
-  const fecha = new Date(fechaIso);
-  if (Number.isNaN(fecha.getTime())) return '—';
-  return fecha.toLocaleDateString('es-CL', { dateStyle: 'short' });
-};
-
-const colorEstado = (estado) => {
-  if (estado === 'ACTIVO') return 'teal';
-  if (estado === 'FINALIZADO') return 'indigo';
-  if (estado === 'CANCELADO') return 'red';
-  return 'gray';
-};
+const obtenerMontoPerdida = (ev) =>
+  Number(
+    ev?.totalPerdidas ??
+      ev?.perdidaTotalEvento ??
+      ev?.perdidaTotal ??
+      ev?.perdida ??
+      0
+  );
 
 function PerdidasPage() {
   const ahora = new Date();
@@ -65,13 +35,7 @@ function PerdidasPage() {
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState(null);
 
-  const [resumen, setResumen] = useState({
-    totalPerdidasMes: 0,
-    totalEventos: 0,
-    eventos: [],
-  });
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
+  const { resumen, cargando, error, recargar } = usePerdidasMes(anio, mes);
 
   const opcionesAnio = useMemo(
     () =>
@@ -83,32 +47,15 @@ function PerdidasPage() {
   );
 
   const opcionesEstado = useMemo(() => {
+    const estadosBase = ['ACTIVO', 'FINALIZADO'];
     const estadosUnicos = Array.from(
-      new Set((resumen.eventos || []).map((ev) => ev.estado).filter(Boolean))
+      new Set([
+        ...estadosBase,
+        ...(resumen.eventos || []).map((ev) => ev.estado).filter(Boolean),
+      ])
     );
     return estadosUnicos.map((val) => ({ value: val, label: val }));
   }, [resumen.eventos]);
-
-  const cargarPerdidas = useCallback(async () => {
-    setCargando(true);
-    setError('');
-    try {
-      const data = await obtenerPerdidasMes(anio, mes);
-      setResumen({
-        totalPerdidasMes: Number(data?.totalPerdidasMes || 0),
-        totalEventos: Number(data?.totalEventos || 0),
-        eventos: Array.isArray(data?.eventos) ? data.eventos : [],
-      });
-    } catch (err) {
-      setError(err.message || 'Error al cargar el resumen de pérdidas');
-    } finally {
-      setCargando(false);
-    }
-  }, [anio, mes]);
-
-  useEffect(() => {
-    cargarPerdidas();
-  }, [cargarPerdidas]);
 
   const filtrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -123,6 +70,13 @@ function PerdidasPage() {
 
   const hayFiltros = busqueda.trim() !== '' || estado !== null;
   const nombreMes = MESES.find((m) => m.value === mes)?.label || mes;
+
+  const totalMostrado = useMemo(() => {
+    if (!hayFiltros) return resumen.totalPerdidasMes;
+    return filtrados.reduce((acc, ev) => acc + obtenerMontoPerdida(ev), 0);
+  }, [hayFiltros, resumen.totalPerdidasMes, filtrados]);
+
+  const eventosMostrados = hayFiltros ? filtrados.length : resumen.totalEventos;
 
   return (
     <Stack style={{ position: 'relative' }}>
@@ -141,7 +95,7 @@ function PerdidasPage() {
           <Button
             variant="default"
             leftSection={<IconRefresh size={16} />}
-            onClick={cargarPerdidas}
+            onClick={recargar}
             loading={cargando}
           >
             Actualizar
@@ -185,7 +139,7 @@ function PerdidasPage() {
         <Alert color="red" title="No se pudieron cargar las pérdidas">
           <Group justify="space-between">
             <Text size="sm">{error}</Text>
-            <Button size="xs" variant="light" color="red" onClick={cargarPerdidas}>
+            <Button size="xs" variant="light" color="red" onClick={recargar}>
               Reintentar
             </Button>
           </Group>
@@ -198,7 +152,7 @@ function PerdidasPage() {
                 Total pérdidas del mes
               </Text>
               <Text size="xl" fw={700} c="red" mt={4}>
-                {formatearMonto(resumen.totalPerdidasMes)}
+                {formatearMontoCLP(totalMostrado)}
               </Text>
             </Paper>
             <Paper withBorder p="md" radius="md">
@@ -206,60 +160,12 @@ function PerdidasPage() {
                 Eventos evaluados
               </Text>
               <Text size="xl" fw={700} mt={4}>
-                {resumen.totalEventos}
+                {eventosMostrados}
               </Text>
             </Paper>
           </SimpleGrid>
 
-          <Paper withBorder radius="md" style={{ overflowX: 'auto' }}>
-            <Table verticalSpacing="sm" horizontalSpacing="md">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>ID</Table.Th>
-                  <Table.Th>Evento</Table.Th>
-                  <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Fecha inicio</Table.Th>
-                  <Table.Th>Estado</Table.Th>
-                  <Table.Th>Gastos</Table.Th>
-                  <Table.Th>Pérdida total</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {filtrados.length === 0 ? (
-                  <Table.Tr>
-                    <Table.Td colSpan={7}>
-                      <Text size="sm" c="dimmed" ta="center" py="md">
-                        {hayFiltros
-                          ? 'Ningún evento coincide con los filtros aplicados'
-                          : 'Aún no hay eventos registrados para este período'}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ) : (
-                  filtrados.map((ev) => {
-                    const idEvento = ev.eventoId ?? ev.id;
-                    return (
-                      <Table.Tr key={idEvento}>
-                        <Table.Td>#{idEvento}</Table.Td>
-                        <Table.Td fw={500}>{ev.nombre}</Table.Td>
-                        <Table.Td>{ev.cliente || '—'}</Table.Td>
-                        <Table.Td>{formatearFecha(ev.fechaInicio)}</Table.Td>
-                        <Table.Td>
-                          <Badge color={colorEstado(ev.estado)} variant="light">
-                            {ev.estado}
-                          </Badge>
-                        </Table.Td>
-                        <Table.Td>{ev.cantidadGastos ?? 0}</Table.Td>
-                        <Table.Td fw={600} c="red">
-                          {formatearMonto(ev.totalPerdidas)}
-                        </Table.Td>
-                      </Table.Tr>
-                    );
-                  })
-                )}
-              </Table.Tbody>
-            </Table>
-          </Paper>
+          <PerdidasTable eventos={filtrados} hayFiltros={hayFiltros} />
         </>
       )}
     </Stack>
