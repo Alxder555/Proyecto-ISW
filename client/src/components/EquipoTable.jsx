@@ -12,7 +12,6 @@ function EquipoTable({ equipos = [], cargando, mensajeVacio, onEditar }) {
       <Table verticalSpacing="sm" horizontalSpacing="md">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>ID</Table.Th>
             <Table.Th>Nombre</Table.Th>
             <Table.Th>Marca</Table.Th>
             <Table.Th>Modelo</Table.Th>
@@ -35,7 +34,6 @@ function EquipoTable({ equipos = [], cargando, mensajeVacio, onEditar }) {
               const estadoInfo = ESTADOS[e.estado];
               return (
                 <Table.Tr key={e.id}>
-                  <Table.Td>#{e.id}</Table.Td>
                   <Table.Td fw={500}>{e.nombre}</Table.Td>
                   <Table.Td>{e.marca || '—'}</Table.Td>
                   <Table.Td>{e.modelo || '—'}</Table.Td>

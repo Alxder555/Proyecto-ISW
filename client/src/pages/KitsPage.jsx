@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react';
-import {
-  ActionIcon, Alert, Badge, Button, Group, Loader, Stack, Table, Text, Title, Tooltip,
-} from '@mantine/core';
+import { Alert, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconEye, IconPlus, IconRefresh } from '@tabler/icons-react';
+import { IconPlus, IconRefresh } from '@tabler/icons-react';
 import { useAuth } from '../services/AuthContext';
 import { useKits } from '../hooks/useKits';
 import { useEquipos } from '../hooks/useEquipos';
 import { tienePrivilegio } from '../config/menu';
-import { estadoKit } from '../config/estadosKit';
+import KitsTable from '../components/KitsTable';
 import KitFormModal from '../components/KitFormModal';
 import KitDrawer from '../components/KitDrawer';
 
@@ -43,10 +41,6 @@ function KitsPage() {
   function alCambiarKit() {
     recargar();
     recargarEquipos();
-  }
-
-  function contarEquipos(kit) {
-    return kit.equipos?.length ?? kit._count?.equipos ?? 0;
   }
 
   return (
@@ -90,48 +84,13 @@ function KitsPage() {
             </Button>
           </Group>
         </Alert>
-      ) : cargando && kits.length === 0 ? (
-        <Loader />
-      ) : kits.length === 0 ? (
-        <Text c="dimmed">Aún no hay kits registrados</Text>
       ) : (
-        <Table.ScrollContainer minWidth={500}>
-          <Table highlightOnHover verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Nombre</Table.Th>
-                <Table.Th>Estado</Table.Th>
-                <Table.Th>Equipos</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {kits.map((kit) => {
-                const estado = estadoKit(kit.estado);
-                return (
-                  <Table.Tr key={kit.id}>
-                    <Table.Td>{kit.nombre}</Table.Td>
-                    <Table.Td>
-                      <Badge color={estado.color} variant="light">{estado.label}</Badge>
-                    </Table.Td>
-                    <Table.Td>{contarEquipos(kit)}</Table.Td>
-                    <Table.Td>
-                      <Tooltip label="Ver y gestionar">
-                        <ActionIcon
-                          variant="subtle"
-                          onClick={() => abrirDetalle(kit)}
-                          aria-label="Ver kit"
-                        >
-                          <IconEye size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+        <KitsTable
+          kits={kits}
+          cargando={cargando}
+          onVer={abrirDetalle}
+          mensajeVacio="Aún no hay kits registrados"
+        />
       )}
 
       <KitFormModal opened={modalAbierto} onClose={modal.close} onSubmit={crear} />

@@ -5,12 +5,11 @@ import {
   IconCash,
   IconHome,
   IconPackages,
-  IconReceipt,
   IconTruckDelivery,
   IconUser,
   IconUsers,
-  IconTrendingUp,
-  IconCurrencyDollar
+  IconCurrencyDollar,
+  IconAlertTriangle
 } from '@tabler/icons-react';
 
 export const INICIO = { label: 'Inicio', to: '/inicio', icon: IconHome };
@@ -25,21 +24,21 @@ export const SECCIONES = [
         to: '/equipos',
         icon: IconBox,
         descripcion: 'Registrar y consultar equipos y su estado',
-        privilegios: ['rolInventario'],
+        privilegios: ['rolInventario','rolAdministrador'],
       },
       {
         label: 'Kits',
         to: '/kits',
         icon: IconPackages,
         descripcion: 'Armar kits y asignarles equipos',
-        privilegios: ['rolInventario'],
+        privilegios: ['rolInventario','rolAdministrador'],
       },
       {
         label: 'Asignaciones',
         to: '/asignaciones',
         icon: IconTruckDelivery,
         descripcion: 'Entregar kits a eventos y registrar devoluciones',
-        privilegios: ['rolInventario'],
+        privilegios: ['rolInventario','rolAdministrador'],
       },
     ],
   },
@@ -51,22 +50,28 @@ export const SECCIONES = [
         to: '/dashboard',
         icon: IconListCheck,
         descripcion: 'Panel de control',
-        privilegios: ['rolSupervisor'],
+        privilegios: ['rolSupervisor','rolAdministrador'],
       },
       {
         label: 'Eventos',
         to: '/eventos',
         icon: IconCalendarEvent,
         descripcion: 'Crear y gestionar eventos',
-        privilegios: ['rolSupervisor'],
+        privilegios: ['rolSupervisor','rolAdministrador'],
       },
       {
         label: 'Operadores',
         to: '/operadores',
         icon: IconUser,
         descripcion: 'Contacto y estado de disponibilidad para terreno',
-        privilegios: ['rolSupervisor'],
-      },
+        privilegios: ['rolSupervisor','rolAdministrador'],
+      }, {
+        label: 'Incidentes',
+        to: '/incidentes',
+        icon: IconListCheck,
+        descripcion: 'Reportes de inventario y finanzas',
+        privilegios: ['rolSupervisor','rolAdministrador']
+      }
     ],
   },
   {
@@ -75,9 +80,9 @@ export const SECCIONES = [
       {
         label: 'Gastos',
         to: '/gastos',
-        icon: IconCurrencyDollar ,
+        icon: IconCurrencyDollar,
         descripcion: 'Registrar y revisar gastos por evento',
-        privilegios: ['rolContador'],
+        privilegios: ['rolContador','rolAdministrador'],
       },
       {
         label: 'Ganancias',

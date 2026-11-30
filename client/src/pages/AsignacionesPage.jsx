@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ActionIcon, Alert, Badge, Button, Group, Loader, SegmentedControl, Stack, Table, Text,
-  Title, Tooltip,
-} from '@mantine/core';
+import { Alert, Button, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconEye, IconPlus, IconRefresh } from '@tabler/icons-react';
+import { IconPlus, IconRefresh } from '@tabler/icons-react';
 import { useAuth } from '../services/AuthContext';
 import { useAsignaciones } from '../hooks/useAsignaciones';
 import { useKits } from '../hooks/useKits';
-import { obtenerEventos } from '../services/eventoService';
+import { listarEventos } from '../services/eventoService';
 import { tienePrivilegio } from '../config/menu';
+import AsignacionTable from '../components/AsignacionTable';
 import AsignacionFormModal from '../components/AsignacionFormModal';
 import AsignacionDrawer from '../components/AsignacionDrawer';
-
-const formatoFecha = (fecha) =>
-  new Date(fecha).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
 
 function AsignacionesPage() {
   const { usuario } = useAuth();
@@ -34,7 +29,7 @@ function AsignacionesPage() {
   const [exito, setExito] = useState(null);
 
   useEffect(() => {
-    obtenerEventos().then(setEventos).catch((err) => setErrorEventos(err.message));
+    listarEventos().then(setEventos).catch((err) => setErrorEventos(err.message));
   }, []);
 
   const kitsLibres = useMemo(() => kits.filter((k) => k.estado === 'LIBRE'), [kits]);
@@ -133,57 +128,18 @@ function AsignacionesPage() {
             </Button>
           </Group>
         </Alert>
-      ) : cargando && asignaciones.length === 0 ? (
-        <Loader />
-      ) : filtradas.length === 0 ? (
-        <Text c="dimmed">
-          {asignaciones.length === 0
-            ? 'Aún no hay asignaciones registradas'
-            : 'Ninguna asignación coincide con el filtro'}
-        </Text>
       ) : (
-        <Table.ScrollContainer minWidth={640}>
-          <Table highlightOnHover verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Evento</Table.Th>
-                <Table.Th>Kit</Table.Th>
-                <Table.Th>Equipos</Table.Th>
-                <Table.Th>Entrega</Table.Th>
-                <Table.Th>Devolución</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filtradas.map((a) => (
-                <Table.Tr key={a.id}>
-                  <Table.Td>{a.evento.nombre}</Table.Td>
-                  <Table.Td>{a.kit.nombre}</Table.Td>
-                  <Table.Td>{a.detalles.length}</Table.Td>
-                  <Table.Td>{formatoFecha(a.fechaEntrega)}</Table.Td>
-                  <Table.Td>
-                    {a.fechaDevolucion ? (
-                      formatoFecha(a.fechaDevolucion)
-                    ) : (
-                      <Badge color="blue" variant="light">Pendiente</Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Tooltip label={a.fechaDevolucion || !puedeEditar ? 'Ver detalle' : 'Ver / devolver'}>
-                      <ActionIcon
-                        variant="subtle"
-                        onClick={() => abrirDetalle(a)}
-                        aria-label="Ver asignación"
-                      >
-                        <IconEye size={16} />
-                      </ActionIcon>
-                    </Tooltip>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+        <AsignacionTable
+          asignaciones={filtradas}
+          cargando={cargando}
+          onVer={abrirDetalle}
+          puedeEditar={puedeEditar}
+          mensajeVacio={
+            asignaciones.length === 0
+              ? 'Aún no hay asignaciones registradas'
+              : 'Ninguna asignación coincide con el filtro'
+          }
+        />
       )}
 
       <AsignacionFormModal
