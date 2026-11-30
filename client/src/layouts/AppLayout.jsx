@@ -23,7 +23,7 @@ function AppLayout() {
         <Group h="100%" px="md" justify="space-between">
           <Group>
             <Burger opened={abierto} onClick={toggle} hiddenFrom="sm" size="sm" />
-            <Title order={4}>Sistema de Inventario</Title>
+            <Title order={4}>Empresa de Transmisiones en vivo</Title>
           </Group>
           <Group gap="sm">
             <Text size="sm" visibleFrom="xs">

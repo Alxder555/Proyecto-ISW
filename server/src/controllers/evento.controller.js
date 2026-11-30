@@ -86,7 +86,7 @@ export const obtenerEventos = async (req, res, next) => {
     const eventos = await eventoService.obtenerEventos();
     res.status(200).json(eventos);
   } catch (error) {
-    res.status(500).json({ mensaje: 'Error al obtener los eventos', error: error.message });
+    next(error);
   }
 };
 
@@ -108,34 +108,6 @@ export const obtenerEventoPorId = async (req, res) => {
     res.json(evento);
   } catch (error) {
     res.status(500).json({ mensaje: 'Error al buscar el evento', error: error.message });
-  }
-};
-
-export const actualizarEvento = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { cliente, fecha, ubicacion, estado } = req.body;
-
-    const eventoActualizado = await prisma.evento.update({
-      where: { id: Number(id) },
-      data: {
-        cliente,
-        fecha: fecha ? new Date(fecha) : undefined,
-        ubicacion,
-        estado,
-      },
-      include: {
-        operadores: true,
-        kits: true,
-      },
-    });
-
-    res.json(eventoActualizado);
-  } catch (error) {
-    if (error.code === 'P2025') {
-      return res.status(404).json({ mensaje: 'Evento no encontrado' });
-    }
-    res.status(500).json({ mensaje: 'Error al actualizar el evento', error: error.message });
   }
 };
 
@@ -180,3 +152,21 @@ export const eliminarEvento = async (req, res) => {
     res.status(500).json({ mensaje: 'Error al eliminar el evento', error: error.message });
   }
 };
+
+export const actualizarEvento = async (req, res, next) => {
+    try {
+        const evento = await eventoService.actualizarEvento(req.params.id, req.body);
+        return res.status(200).json(evento);
+    } catch (error) {
+        if (error.code === 'EVENTO_NOT_FOUND') {
+            return res.status(404).json({ error: error.message });
+        }
+        if (error.code === 'FECHAS_INVALIDAS') {
+            return res.status(400).json({ error: error.message });
+        }
+        if (error.code === 'KIT_ENTREGADO') {
+            return res.status(409).json({ error: error.message });
+        }
+        next(error);
+    }
+}

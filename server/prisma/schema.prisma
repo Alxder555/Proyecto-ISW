@@ -64,6 +64,7 @@ model Equipo {
 
   detalles  DetalleEquipoAsignacion[]
   historial HistorialEquipoKit[]
+  incidentes IncidenteEquipo[]
 }
 
 model Evento {
@@ -82,6 +83,7 @@ model Evento {
   kits       Kit[]
   asignaciones AsignacionKit[]
   gastos       Gasto[]
+  incidentes IncidenteEquipo[]
 }
 
 model Perdida {
@@ -101,6 +103,7 @@ model AsignacionKit {
   fechaDevolucion DateTime?
 
   detalles DetalleEquipoAsignacion[]
+  incidentes IncidenteEquipo[]
 }
 
 
@@ -128,10 +131,9 @@ model HistorialEquipoKit {
 }
 
 enum TipoGasto {
-  REMUNERACION
   MOVILIZACION
   PEAJE
-  OTRO
+  PERDIDA_EQUIPO
 }
 
 model Gasto {
@@ -143,6 +145,35 @@ model Gasto {
   fecha        DateTime  @default(now())
   puntoSalida  String?
   puntoLlegada String?
+  modeloEquipo String?
   comprobante  String?
   observacion  String?
+}
+
+enum TipoIncidente {
+  DANADO
+  PERDIDO
+}
+
+enum OrigenIncidente {
+  DEVOLUCION
+  ACTUALIZACION_MANUAL
+}
+
+model IncidenteEquipo {
+  id            Int             @id @default(autoincrement())
+  equipoId      Int
+  equipo        Equipo          @relation(fields: [equipoId], references: [id])
+  tipo          TipoIncidente
+  origen        OrigenIncidente
+  eventoId      Int?
+  evento        Evento?         @relation(fields: [eventoId], references: [id])
+  asignacionId  Int?
+  asignacion    AsignacionKit?  @relation(fields: [asignacionId], references: [id])
+  observaciones String?
+  fecha         DateTime        @default(now())
+  revisado      Boolean         @default(false)
+  fechaRevision DateTime?
+
+  @@index([revisado])
 }
